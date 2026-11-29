@@ -15,6 +15,8 @@
 const I18n = (() => {
   const STRINGS = {
     fr: {
+      'editor.tabCloseOthers': 'Fermer tous les autres onglets',
+      'settings.tabsEnabledLabel': 'Utiliser les onglets',
       'settings.sectionMarkup': 'Balisage préféré',
       'settings.previewLinkTitlesLabel': 'Titre de la note devant les liens Zettelkasten',
       'editor.maintenance': 'Maintenance',
@@ -25,7 +27,7 @@ const I18n = (() => {
       'editor.pluginsSearchOnline': 'Chercher de nouveaux greffons en ligne',
       'editor.pluginsOnlineTitle': 'Greffons en ligne',
       'editor.pluginsOnlineLoading': 'Recherche…',
-      'editor.pluginsOnlineError': 'Recherche impossible : vérifiez la connexion.',
+      'editor.pluginsOnlineError': 'Recherche impossible : vérifiez la connexion ou les autorisations.',
       'editor.pluginsOnlineInstall': 'Installer',
       'editor.pluginsOnlineInstalled': 'Installé',
       'editor.pluginsOnlineInstallFailed': 'Installation impossible.',
@@ -280,6 +282,8 @@ const I18n = (() => {
       'settings.editorPage': 'Éditeur et aperçu',
     },
     en: {
+      'editor.tabCloseOthers': 'Close all other tabs',
+      'settings.tabsEnabledLabel': 'Use tabs',
       'settings.sectionMarkup': 'Preferred markup',
       'settings.previewLinkTitlesLabel': 'Note title before Zettelkasten links',
       'editor.maintenance': 'Maintenance',
@@ -290,7 +294,7 @@ const I18n = (() => {
       'editor.pluginsSearchOnline': 'Search for new plugins online',
       'editor.pluginsOnlineTitle': 'Online plugins',
       'editor.pluginsOnlineLoading': 'Searching…',
-      'editor.pluginsOnlineError': 'Search failed: check the connection.',
+      'editor.pluginsOnlineError': 'Search failed: check the connection or the permissions.',
       'editor.pluginsOnlineInstall': 'Install',
       'editor.pluginsOnlineInstalled': 'Installed',
       'editor.pluginsOnlineInstallFailed': 'Installation failed.',
@@ -545,6 +549,8 @@ const I18n = (() => {
       'settings.editorPage': 'Editor and preview',
     },
     es: {
+      'editor.tabCloseOthers': 'Cerrar todas las demás pestañas',
+      'settings.tabsEnabledLabel': 'Usar pestañas',
       'settings.sectionMarkup': 'Marcado preferido',
       'settings.previewLinkTitlesLabel': 'Título de la nota delante de los enlaces Zettelkasten',
       'editor.maintenance': 'Mantenimiento',
@@ -555,7 +561,7 @@ const I18n = (() => {
       'editor.pluginsSearchOnline': 'Buscar nuevos complementos en línea',
       'editor.pluginsOnlineTitle': 'Complementos en línea',
       'editor.pluginsOnlineLoading': 'Buscando…',
-      'editor.pluginsOnlineError': 'La búsqueda falló: comprueba la conexión.',
+      'editor.pluginsOnlineError': 'La búsqueda falló: comprueba la conexión o los permisos.',
       'editor.pluginsOnlineInstall': 'Instalar',
       'editor.pluginsOnlineInstalled': 'Instalado',
       'editor.pluginsOnlineInstallFailed': 'La instalación falló.',
@@ -805,6 +811,8 @@ const I18n = (() => {
       'settings.editorPage': 'Editor y vista previa',
     },
     de: {
+      'editor.tabCloseOthers': 'Alle anderen Tabs schließen',
+      'settings.tabsEnabledLabel': 'Tabs verwenden',
       'settings.sectionMarkup': 'Bevorzugtes Markup',
       'settings.previewLinkTitlesLabel': 'Notiztitel vor Zettelkasten-Links',
       'editor.maintenance': 'Wartung',
@@ -815,7 +823,7 @@ const I18n = (() => {
       'editor.pluginsSearchOnline': 'Online nach neuen Plugins suchen',
       'editor.pluginsOnlineTitle': 'Online-Plugins',
       'editor.pluginsOnlineLoading': 'Suche…',
-      'editor.pluginsOnlineError': 'Suche fehlgeschlagen: Verbindung prüfen.',
+      'editor.pluginsOnlineError': 'Suche fehlgeschlagen: Verbindung oder Berechtigungen prüfen.',
       'editor.pluginsOnlineInstall': 'Installieren',
       'editor.pluginsOnlineInstalled': 'Installiert',
       'editor.pluginsOnlineInstallFailed': 'Installation fehlgeschlagen.',

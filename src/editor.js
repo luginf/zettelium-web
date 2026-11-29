@@ -1148,7 +1148,7 @@ const Editor = (() => {
   let _holdEntry = null;
   function onPreviewMouseDown(e) {
     _holdFired = false;
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !State.settings.tabsEnabled) return;
     const link = e.target.closest('.zk-link[data-zk-path]');
     if (!link || !_repo) return;
     const entry = Index.findByPath(_repo.id, link.dataset.zkPath);
@@ -1202,7 +1202,7 @@ const Editor = (() => {
     const input = ta();
     _ctxLink = ZettelkastenLinks.linkAt(input.value, input.selectionStart, input.selectionEnd);
     el('ed-ctx-follow-link').hidden = !_ctxLink;
-    el('ed-ctx-follow-link-tab').hidden = !_ctxLink;
+    el('ed-ctx-follow-link-tab').hidden = !_ctxLink || !State.settings.tabsEnabled;
     // "Évaluer" — visible seulement si la sélection courante n'est pas vide
     // (round 30 Android : évaluer une sélection vide n'a pas de sens,
     // contrairement aux autres actions de ce menu qui basculent la ligne ou

@@ -53,6 +53,8 @@ const State = {
     language: 'system',
     // Au lancement : 'last_note' | 'last_repo' | 'home'.
     startupMode: 'last_note',
+    // Onglets de notes ; désactivés, une seule note est retenue (tabs.js).
+    tabsEnabled: true,
     // 'txt2tags' ou 'markdown' : syntaxe écrite par le menu et interprétée à l'aperçu.
     markupPreference: 'txt2tags',
     // Titre de la note liée devant un lien Zettelkasten, dans l'aperçu.
@@ -240,6 +242,7 @@ async function maybeRestoreDurableConfig(repo) {
     setThemeMode(State.settings.themeMode),
     setLanguage(State.settings.language),
     setStartupMode(State.settings.startupMode),
+    setTabsEnabled(State.settings.tabsEnabled),
     setMarkupPreference(State.settings.markupPreference),
     setPreviewLinkTitles(State.settings.previewLinkTitles),
     setEditorFontFamily(State.settings.editorFontFamily),
@@ -308,6 +311,7 @@ async function loadState() {
   State.favorites = new Set(await Storage.getAllFavorites());
   State.settings.noteSortFavoritesFirst = (await Storage.getMeta('noteSortFavoritesFirst')) === true;
   State.settings.startupMode = (await Storage.getMeta('startupMode')) || 'last_note';
+  State.settings.tabsEnabled = (await Storage.getMeta('tabsEnabled')) !== false;
   State.settings.markupPreference = (await Storage.getMeta('markupPreference')) || 'txt2tags';
   State.settings.previewLinkTitles = (await Storage.getMeta('previewLinkTitles')) !== false;
   if (noteExtensions !== undefined) State.settings.noteExtensions = noteExtensions;
@@ -548,6 +552,13 @@ async function setPreviewLinkTitles(value) {
   State.settings.previewLinkTitles = value;
   await Storage.setMeta('previewLinkTitles', value);
   document.dispatchEvent(new Event('markup:change'));
+  scheduleDurableExport();
+}
+
+async function setTabsEnabled(value) {
+  State.settings.tabsEnabled = value;
+  await Storage.setMeta('tabsEnabled', value);
+  document.dispatchEvent(new Event('tabs:change'));
   scheduleDurableExport();
 }
 

@@ -3000,3 +3000,5 @@ Vérifié en Chrome sans écran (CDP, dossier OPFS) : note dérivée, menu du d�
 - Titre de niveau 1 devant les liens dans l'aperçu (`preview_link_titles`).
 - Menu "⋮" : trois pages (`showMenuPage`), sous-menus Zettelkasten et Maintenance.
 - `plugin-catalog.js` : greffons du dépôt GitHub. Leur nom/description sont lus avant installation dans un Worker `data:` (origine opaque, pas d'IndexedDB) ; ce Worker garde l'accès réseau.
+
+Onglets : réglage `tabsEnabled` (`tabs_enabled`), clic droit sur un onglet pour fermer les autres (`#ed-tab-menu`).

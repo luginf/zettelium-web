@@ -22,6 +22,7 @@ const INI = (() => {
     theme_mode:                      ['themeMode', 'str'],
     language:                        ['language', 'str'],
     startup_mode:                    ['startupMode', 'str'],
+    tabs_enabled:                    ['tabsEnabled', 'bool'],
     markup_preference:               ['markupPreference', 'str'],
     preview_link_titles:             ['previewLinkTitles', 'bool'],
     editor_font_family:              ['editorFontFamily', 'str'],

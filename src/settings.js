@@ -178,6 +178,7 @@ const Settings = (() => {
 
     syncRadioGroup('settings-language', State.settings.language);
     syncRadioGroup('settings-startup', State.settings.startupMode);
+    el('settings-tabs-enabled').checked = State.settings.tabsEnabled;
     syncRadioGroup('settings-markup', State.settings.markupPreference);
     el('settings-preview-link-titles').checked = State.settings.previewLinkTitles;
 
@@ -316,6 +317,7 @@ const Settings = (() => {
     _renderSteppers = () => { renderFontSize(); renderMarginX(); renderMarginY(); renderLineSpacing(); renderDistractionMargin(); };
     el('settings-autosave').addEventListener('change', e => setAutosaveEnabled(e.target.checked));
     wireRadioGroup('settings-markup', value => setMarkupPreference(value));
+    el('settings-tabs-enabled').addEventListener('change', e => setTabsEnabled(e.target.checked));
     el('settings-preview-link-titles').addEventListener('change', e => setPreviewLinkTitles(e.target.checked));
     el('settings-toc-sidebar').addEventListener('change', e => setTocSidebarMode(e.target.checked));
     el('settings-file-list-sidebar').addEventListener('change', e => setFileListSidebarMode(e.target.checked));

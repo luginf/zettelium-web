@@ -57,6 +57,7 @@ const Tabs = (() => {
       }
     }
     _active = key;
+    if (!State.settings.tabsEnabled) _tabs = [tab];
     persist();
     render();
   }
@@ -147,10 +148,36 @@ const Tabs = (() => {
     }
   }
 
+  // Menu du clic droit (ou appui long) sur un onglet.
+  let _menuTab = null;
+  function openMenu(x, y, tab) {
+    _menuTab = tab;
+    const menu = el('ed-tab-menu');
+    menu.hidden = false;
+    menu.style.left = Math.max(0, Math.min(x, window.innerWidth - menu.offsetWidth - 4)) + 'px';
+    menu.style.top = Math.max(0, y - menu.offsetHeight - 4) + 'px';
+  }
+
+  function closeMenu() {
+    const menu = el('ed-tab-menu');
+    if (menu) menu.hidden = true;
+  }
+
+  // Garder un onglet inactif l'affiche d'abord ; rien n'est fermé si l'affichage est refusé.
+  async function closeOthers(keep) {
+    const key = tabKey(keep);
+    if (key !== _active && !(await openTab(keep, 'activate'))) return;
+    if (_active !== key) return;
+    _tabs = _tabs.filter(t => tabKey(t) === key);
+    persist();
+    render();
+  }
+
   function render() {
     const bar = el('ed-tabbar');
     if (!bar) return;
-    bar.hidden = _tabs.length < 2;
+    bar.hidden = !State.settings.tabsEnabled || _tabs.length < 2;
+    closeMenu();
     bar.innerHTML = '';
     for (const tab of _tabs) {
       const item = document.createElement('div');
@@ -167,6 +194,7 @@ const Tabs = (() => {
       item.addEventListener('click', () => activate(tab));
       // Clic milieu = fermer, comme un navigateur.
       item.addEventListener('auxclick', e => { if (e.button === 1) { e.preventDefault(); close(tab); } });
+      item.addEventListener('contextmenu', e => { e.preventDefault(); openMenu(e.clientX, e.clientY, tab); });
       item.append(label, x);
       bar.appendChild(item);
     }
@@ -176,6 +204,10 @@ const Tabs = (() => {
 
   function init() {
     document.addEventListener('i18n:apply', render);
+    document.addEventListener('tabs:change', render);
+    el('ed-tab-close-others').addEventListener('click', () => { closeMenu(); closeOthers(_menuTab); });
+    document.addEventListener('mousedown', e => { if (!el('ed-tab-menu').contains(e.target)) closeMenu(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
     load();
   }
 

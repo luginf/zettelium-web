@@ -53,6 +53,10 @@
       <label class="settings-radio-row"><input type="radio" name="settings-startup" value="last_repo"> <span data-i18n="settings.startupRepo"></span></label>
       <label class="settings-radio-row"><input type="radio" name="settings-startup" value="home"> <span data-i18n="settings.startupHome"></span></label>
     </div>
+    <label class="settings-row settings-switch-row">
+      <span class="settings-row-info"><span data-i18n="settings.tabsEnabledLabel"></span></span>
+      <span class="switch"><input type="checkbox" id="settings-tabs-enabled"><span class="switch-track"></span></span>
+    </label>
 
     <p class="settings-section-title" data-i18n="settings.sectionTheme"></p>
     <div class="settings-radio-group" id="settings-theme-mode">
@@ -476,6 +480,7 @@
   </div>
   <!-- Onglets de notes ouvertes (tabs.js), en bas de l'éditeur. -->
   <div id="ed-tabbar" hidden></div>
+  <div id="ed-tab-menu" hidden><button id="ed-tab-close-others" data-i18n="editor.tabCloseOthers"></button></div>
 </div>
 
 <!-- Lien maintenu dans l'aperçu : onglet courant ou nouvel onglet -->

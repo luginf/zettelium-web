@@ -938,3 +938,9 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
 #help-body h1, #help-body h2, #help-body p, #help-body ul { margin: 0.6em 0; }
 #browser-menu-help::before, #editor-menu-help::before { content: '?'; width: 18px; flex-shrink: 0; text-align: center; }
 .browser-menu-check { font-size: 13px; }
+
+/* Menu du clic droit sur un onglet */
+#ed-tab-menu { position: fixed; z-index: 100; background: var(--bg-bar); border: 1px solid var(--fg-bar); }
+#ed-tab-menu[hidden] { display: none; }
+#ed-tab-menu button { border: none; background: none; color: var(--fg); padding: 8px 14px; white-space: nowrap; }
+#ed-tab-menu button:hover { background: var(--bg-sel); }
