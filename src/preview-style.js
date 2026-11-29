@@ -23,6 +23,7 @@ const PreviewStyle = (() => {
 #ed-preview .zk-link { color: var(--markup); text-decoration: underline dotted; }
 #ed-preview a.zk-link { cursor: pointer; }
 #ed-preview .t2t-image-placeholder { color: var(--fg-bar); font-style: italic; }
+#ed-preview img.t2t-image { max-width: 100%; }
 #ed-preview table { border-collapse: collapse; margin: 0.4em 0; }
 #ed-preview th, #ed-preview td { border: 1px solid var(--fg-bar); padding: 4px 8px; }
 #ed-preview hr { border: none; border-top: 1px solid var(--fg-bar); margin: 1em 0; }

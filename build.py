@@ -29,6 +29,8 @@ JS_ORDER = [
     'ini.js',
     'preview-style.js',
     'state.js',
+    'attachments.js',
+    'images.js',
     'highlight.js',
     'index.js',
     'themes.js',

@@ -49,10 +49,8 @@ const Txt2TagsRender = (() => {
         return prefix + `<span class="zk-link" title="zkId: ${escapeHtml(inline.zkId)}">${escapeHtml(inline.target)}</span>`;
       }
       case 'Image':
-        // Résolution réelle via FSA = raffinement ultérieur (même
-        // séquencement que zettelium-android, où le rendu d'image n'est
-        // arrivé qu'au round 17, bien après la phase 3). Espace réservé textuel pour l'instant.
-        return `<span class="t2t-image-placeholder">[image : ${escapeHtml(inline.path)}]</span>`;
+        // L'image elle-même est mise par `Images.hydrate` (accès disque asynchrone).
+        return `<span class="t2t-image-placeholder" data-image="${escapeHtml(inline.path)}">[image : ${escapeHtml(inline.path)}]</span>`;
       default:
         return '';
     }

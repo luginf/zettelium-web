@@ -1584,3 +1584,25 @@ test('plugin catalog keeps only scripts of the plugins repository', () => {
     { download_url: 'https://example.com/c.js' },
   ]).map(p => p.fileName), ['a.js']);
 });
+
+test('attachments: names, plan, paths and link rewriting', () => {
+  const A = Attachments;
+  assert.ok(A.isImageName('a.JPEG') && !A.isImageName('a.md') && A.looksBinary('x\u0000'));
+  assert.equal(A.sanitize(' Été à Paris (1) '), 'Été-à-Paris-1');
+  assert.deepEqual([...A.planRenames(['media/a.01.jpg', 'media/x.jpg'], 'a', true, () => ['a.01.jpg', 'x.jpg'])],
+    [['media/x.jpg', 'a.02.jpg']]);
+  assert.equal(A.relativePath('a/b', 'media', 'x.png'), '../../media/x.png');
+  assert.equal(A.resolve('', '../x.png'), null);
+  assert.equal(A.rewrite('[../media/o.jpg] ![a](../media/o.jpg) [o.jpg] [http://x/media/o.jpg]', 'n', new Map([['media/o.jpg', 'z.jpg']])),
+    '[../media/z.jpg] ![a](../media/z.jpg) [o.jpg] [http://x/media/o.jpg]');
+  assert.equal(Txt2TagsParser.parse('[été.01.jpg]')[0].inlines[0].type, 'Image');
+  assert.equal(INI.parse(INI.stringify({ listImages: true, imageMaxKb: 300 }, [])).settings.listImages, true);
+});
+
+test('plugin replies are revalidated by the host', () => {
+  const S = Plugins.sanitizeResult;
+  assert.equal(S({ kind: 'newNote', name: '../../x', selectStart: 0 }), null);
+  assert.equal(S({ kind: 'text', text: 3 }), null);
+  assert.deepEqual(S({ kind: 'renameImages', mode: 'id', files: ['a.txt'] }), { kind: 'renameImages', mode: 'id' });
+  assert.equal(S({ kind: 'renameImages', mode: '../x' }), null);
+});

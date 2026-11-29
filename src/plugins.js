@@ -38,6 +38,7 @@ const Plugins = (() => {
     if (typeof r === 'string') return { kind: 'text', text: r };
     if (!r || typeof r !== 'object') return null;
     if (typeof r.message === 'string') return { kind: 'message', text: r.message };
+    if (['note', 'id', 'free'].includes(r.renameImages)) return { kind: 'renameImages', mode: r.renameImages };
     const n = r.newNote;
     if (n && typeof n.name === 'string') {
       // Un nom, pas un chemin : la note reste dans le dossier courant.
@@ -187,6 +188,7 @@ const Plugins = (() => {
   /** Revalide côté appli un résultat venu du bac à sable : le greffon peut y avoir tout redéfini. */
   function sanitizeResult(r) {
     if (!r || typeof r !== 'object') return null;
+    if (r.kind === 'renameImages') return normalizeResult({ renameImages: r.mode });
     if (r.kind === 'text') return typeof r.text === 'string' ? { kind: 'text', text: r.text } : null;
     if (r.kind === 'message') return normalizeResult({ message: r.text });
     if (r.kind === 'newNote') return normalizeResult({ newNote: { name: r.name, selectStart: r.selectStart } });

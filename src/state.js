@@ -55,6 +55,11 @@ const State = {
     startupMode: 'last_note',
     // Onglets de notes ; désactivés, une seule note est retenue (tabs.js).
     tabsEnabled: true,
+    // Images jointes (voir attachments.js), mêmes clés que les autres ports.
+    listImages: false,
+    imageLocation: 'note',
+    imageNaming: 'original',
+    imageMaxKb: 0,
     // 'txt2tags' ou 'markdown' : syntaxe écrite par le menu et interprétée à l'aperçu.
     markupPreference: 'txt2tags',
     // Titre de la note liée devant un lien Zettelkasten, dans l'aperçu.
@@ -243,6 +248,7 @@ async function maybeRestoreDurableConfig(repo) {
     setLanguage(State.settings.language),
     setStartupMode(State.settings.startupMode),
     setTabsEnabled(State.settings.tabsEnabled),
+    ...['listImages', 'imageLocation', 'imageNaming', 'imageMaxKb'].map(k => setImageSetting(k, State.settings[k])),
     setMarkupPreference(State.settings.markupPreference),
     setPreviewLinkTitles(State.settings.previewLinkTitles),
     setEditorFontFamily(State.settings.editorFontFamily),
@@ -312,6 +318,10 @@ async function loadState() {
   State.settings.noteSortFavoritesFirst = (await Storage.getMeta('noteSortFavoritesFirst')) === true;
   State.settings.startupMode = (await Storage.getMeta('startupMode')) || 'last_note';
   State.settings.tabsEnabled = (await Storage.getMeta('tabsEnabled')) !== false;
+  State.settings.listImages = (await Storage.getMeta('listImages')) === true;
+  State.settings.imageLocation = (await Storage.getMeta('imageLocation')) || 'note';
+  State.settings.imageNaming = (await Storage.getMeta('imageNaming')) || 'original';
+  State.settings.imageMaxKb = (await Storage.getMeta('imageMaxKb')) || 0;
   State.settings.markupPreference = (await Storage.getMeta('markupPreference')) || 'txt2tags';
   State.settings.previewLinkTitles = (await Storage.getMeta('previewLinkTitles')) !== false;
   if (noteExtensions !== undefined) State.settings.noteExtensions = noteExtensions;
@@ -472,10 +482,11 @@ async function scanActiveRepo() {
   const repo = activeRepository();
   if (!repo) { resetDirStack(); return; }
   if (!State.dirStack.length) State.dirStack = [{ name: repo.name, handle: repo.dirHandle, path: '' }];
-  const { files, subdirs } = await FSA.listChildren(
+  const { files, subdirs, images } = await FSA.listChildren(
     currentDirHandle(), noteExtensionsList(), State.settings.noteExtensionsFilterDisabled, currentDirPath());
   State.repoFiles = files;
   State.dirSubdirs = subdirs;
+  State.repoImages = images;
 }
 
 async function setNoteExtensions(value) {
@@ -552,6 +563,12 @@ async function setPreviewLinkTitles(value) {
   State.settings.previewLinkTitles = value;
   await Storage.setMeta('previewLinkTitles', value);
   document.dispatchEvent(new Event('markup:change'));
+  scheduleDurableExport();
+}
+
+async function setImageSetting(key, value) {
+  State.settings[key] = value;
+  await Storage.setMeta(key, value);
   scheduleDurableExport();
 }
 

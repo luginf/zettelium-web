@@ -611,6 +611,13 @@ const Browser = (() => {
       list.appendChild(renderFileRow(file));
       anyRow = true;
     }
+    for (const image of (State.settings.listImages ? State.repoImages || [] : [])) {
+      const row = document.createElement('div');
+      row.className = 'file-item file-item-image';
+      row.textContent = image.name;
+      row.addEventListener('click', async () => Images.view(await image.fileHandle.getFile()));
+      list.appendChild(row);
+    }
 
     el('browser-empty-hint').hidden = anyRow;
     el('browser-empty-hint').textContent = I18n.t('browser.emptyHintNoFolder');

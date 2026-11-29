@@ -143,11 +143,21 @@ const Editor = (() => {
     const prevPath = _file ? _file.path : null;
     const prevRepoId = _repo ? _repo.id : null; // pour Tabs : un suivi de lien remplace l'onglet de cette note
 
+    // Garde-fou : ni image ni autre binaire dans l'éditeur.
+    if (Attachments.isImageName(file.name)) {
+      alert(I18n.t('editor.notText', { name: file.name }));
+      return;
+    }
     let rawContent;
     try {
       rawContent = await FSA.readFileText(file.fileHandle);
     } catch (e) {
       alert(I18n.t('editor.openFailed', { name: file.name, error: e.message }));
+      return;
+    }
+
+    if (Attachments.looksBinary(rawContent)) {
+      alert(I18n.t('editor.notText', { name: file.name }));
       return;
     }
 
@@ -1082,6 +1092,10 @@ const Editor = (() => {
       return entry ? Txt2TagsSummary.levelOneTitle(entry.content, markdown) : null;
     } : undefined;
     el('ed-preview').innerHTML = Txt2TagsRender.renderAstToHtml(ast, { resolveZkLink, linkTitle, checklistIndices });
+    if (_repo) {
+      Images.hydrate(el('ed-preview'), _repo.dirHandle, Attachments.folderOf(_file.path))
+        .catch(e => console.error('Échec de l\'affichage des images', e));
+    }
   }
 
   function togglePreview() {
@@ -1198,8 +1212,87 @@ const Editor = (() => {
 
   let _ctxLink = null; // lien [[cible|zkId]] sous le curseur/la sélection à l'ouverture du menu, s'il y en a un
 
+  // --- Images ------------------------------------------------------------------
+
+  const noteStem = () => _file.name.replace(/\.[^.]*$/, '');
+
+  async function insertImage() {
+    if (!_repo || !_file || _previewMode) return;
+    const source = await Images.pickFile();
+    if (!source || !Attachments.isImageName(source.name)) return;
+    try {
+      let blob = source;
+      let ext = Attachments.extensionOf(source.name).replace('jpeg', 'jpg');
+      const maxKb = State.settings.imageMaxKb;
+      if (maxKb > 0 && source.size > maxKb * 1024) {
+        const choice = await Images.askTooBig(Math.round(source.size / 1024), maxKb, ext !== 'gif');
+        if (!choice) return;
+        if (choice === 'resize') {
+          blob = await Images.shrink(source, ext === 'png', maxKb * 1024);
+          if (!blob) throw new Error('resize');
+          if (ext !== 'png') ext = 'jpg';
+        }
+      }
+      const idBase = State.settings.imageNaming === 'id' ? _zkId || noteStem() : null;
+      const path = await Images.importImage(_repo.dirHandle, Attachments.folderOf(_file.path), blob,
+        source.name.replace(/\.[^.]*$/, ''), ext, idBase);
+      insertAtCursor(Attachments.syntax(path, isMarkdown()));
+      Browser.rescan();
+    } catch (e) {
+      console.error('Échec de l\'insertion de l\'image', e);
+      alert(I18n.t('image.insertFailed'));
+    }
+  }
+
+  // Images citées dans la note et présentes sur le disque : Map chemin dépôt -> dossier listé.
+  async function existingImages(paths) {
+    const folders = new Map();
+    const present = [];
+    for (const path of new Set(paths)) {
+      if (!path) continue;
+      const folder = Attachments.folderOf(path);
+      if (!folders.has(folder)) folders.set(folder, await Images.folderFiles(_repo.dirHandle, folder));
+      if (folders.get(folder).has(Attachments.nameOf(path))) present.push(path);
+    }
+    return { present, folders };
+  }
+
+  // `shown` : chemins tels qu'écrits dans la note. `mode` nul : à choisir.
+  async function renameImages(shown, mode, bulk) {
+    if (!_repo || !_file) return;
+    const noteFolder = Attachments.folderOf(_file.path);
+    const { present, folders } = await existingImages(shown.map(p => Attachments.resolve(noteFolder, p)));
+    if (!present.length) {
+      alert(I18n.t('image.missing'));
+      return;
+    }
+    const renames = await Images.askRename(present, mode, bulk, (subset, chosen, freeName, indexed) => {
+      const base = chosen === 'note' ? noteStem() : chosen === 'id' ? _zkId || noteStem() : freeName;
+      return Attachments.planRenames(subset, base, indexed, folder => folders.get(folder).keys());
+    });
+    if (!renames) return;
+    const done = await Images.renameFiles(_repo.dirHandle, renames);
+    if (done.size) {
+      const input = ta();
+      const text = Attachments.rewrite(input.value, noteFolder, done);
+      if (text !== input.value) {
+        const caret = Math.min(input.selectionStart, text.length);
+        applyFormattingResult({ rangeStart: 0, rangeEnd: input.value.length, replacement: text, cursorStart: caret, cursorEnd: caret });
+        await save();
+      }
+      await Images.repairLinks(_repo, done, _file.path);
+      if (_previewMode) renderPreview();
+      Browser.rescan();
+    }
+    alert(I18n.t('image.renamed', { count: done.size }));
+  }
+
+  let _ctxImage = null;
+
   function openContextMenu(x, y) {
     const input = ta();
+    _ctxImage = Attachments.refAt(input.value, input.selectionStart, input.selectionEnd);
+    el('ed-ctx-rename-image').hidden = !_ctxImage;
     _ctxLink = ZettelkastenLinks.linkAt(input.value, input.selectionStart, input.selectionEnd);
     el('ed-ctx-follow-link').hidden = !_ctxLink;
     el('ed-ctx-follow-link-tab').hidden = !_ctxLink || !State.settings.tabsEnabled;
@@ -1965,6 +2058,11 @@ const Editor = (() => {
       alert(I18n.t('editor.pluginFailed'));
       return;
     }
+    if (result.kind === 'renameImages') {
+      // Le greffon ne fait que demander : images de la note, noms et confirmation à l'hôte.
+      await renameImages(Attachments.imageRefs(input.value).map(r => r.path), result.mode, true);
+      return;
+    }
     if (result.kind === 'newNote') {
       await Browser.openNewNoteDialogForPlugin(_file.path, result.name, result.selectStart);
       return;
@@ -2187,6 +2285,9 @@ const Editor = (() => {
     el('ed-ctx-indent').innerHTML = `<span class="ctx-glyph">→</span> ${I18n.t('editor.ctxIndent')}`;
     el('ed-ctx-dedent').innerHTML = `<span class="ctx-glyph">←</span> ${I18n.t('editor.ctxDedent')}`;
     el('ed-ctx-date').innerHTML = `${Icons.clock()} ${I18n.t('editor.ctxDate')}`;
+    el('ed-ctx-rename-image').textContent = I18n.t('editor.renameImage');
+    el('ed-ctx-insert-image').textContent = I18n.t('editor.insertImage');
+    el('editor-menu-image').textContent = I18n.t('editor.insertImage');
     el('ed-ctx-eval').innerHTML = `<span class="ctx-glyph">=</span> ${I18n.t('editor.ctxEval')}`;
     // Le titre de la bascule aperçu/édition dépend du mode courant, pas
     // seulement de la langue — resynchronisé depuis l'état actuel.
@@ -2253,6 +2354,7 @@ const Editor = (() => {
     el('editor-menu-backup-create').addEventListener('click', runMenuAction(createBackupNow));
     el('editor-menu-backup-restore').addEventListener('click', runMenuAction(openBackupRestore));
     el('editor-menu-plugins').addEventListener('click', runMenuAction(openPluginsDialog));
+    el('editor-menu-image').addEventListener('click', runMenuAction(insertImage));
     el('editor-menu-encrypt').addEventListener('click', runMenuAction(openEncryptDialog));
     el('editor-menu-decrypt').addEventListener('click', runMenuAction(() => el('decrypt-note-dlg').showModal()));
     el('editor-menu-settings').addEventListener('click', runMenuAction(() => Settings.open('editor-screen')));
@@ -2434,6 +2536,9 @@ const Editor = (() => {
     el('ed-ctx-indent').addEventListener('click', runContextMenuAction(formatIndentList));
     el('ed-ctx-dedent').addEventListener('click', runContextMenuAction(formatDedentList));
     el('ed-ctx-date').addEventListener('click', runContextMenuAction(insertDate));
+    el('ed-ctx-insert-image').addEventListener('click', runContextMenuAction(insertImage));
+    el('ed-ctx-rename-image').addEventListener('click',
+      runContextMenuAction(() => renameImages([_ctxImage.path], null, false)));
     el('ed-ctx-eval').addEventListener('click', runContextMenuAction(evalSelection));
     document.addEventListener('click', e => {
       if (el('ed-context-menu').hidden) return;

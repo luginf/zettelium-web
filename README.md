@@ -4,6 +4,8 @@ A Zettelkasten note-taking app in [txt2tags](https://txt2tags.org/) syntax that 
 
 This is the web port of `zettelium-android`, built with the same single-file, no-bundler approach as [Writhdeck](https://github.com/luginf/writhdeck) (see [Build](#build)).
 
+![Zettelium web editing a note](docs/screenshot.png)
+
 ## Try it online
 
 - [https://luginf.github.io/zettelium-web/zettelium.html](https://luginf.github.io/zettelium-web/zettelium.html)

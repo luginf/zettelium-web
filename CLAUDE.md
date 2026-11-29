@@ -3003,6 +3003,14 @@ Vérifié en Chrome sans écran (CDP, dossier OPFS) : note dérivée, menu du d�
 
 Onglets : réglage `tabsEnabled` (`tabs_enabled`), clic droit sur un onglet pour fermer les autres (`#ed-tab-menu`).
 
+## Images jointes (2026-11-29)
+
+- Logique pure `attachments.js` (noms, chemins relatifs, réécriture des liens, plan de renommage), commune aux ports.
+- Une image n'est jamais une note (listing et indexation), même avec « tous les fichiers » ; l'éditeur refuse images et contenus avec octet nul.
+- Réglages `list_images`, `image_location` (`note`/`media`, `media/` à la racine), `image_naming` (`original`/`id`), `image_max_kb`.
+- Renommage : menu du texte sur un lien d'image, ou greffon (`renameImages`) ; liens corrigés dans toutes les notes. Les notes chiffrées ne sont pas corrigées.
+- Confirmation par image : « Renommer a en b ? » Oui / Non / Tous (Tous : liste puis dernière confirmation). Échap, Retour ou clic hors du dialogue : rien n'est renommé.
+
 ## Bac à sable des greffons (2026-11-29)
 
 Tout code de greffon (nom, choix, action) passe par `sandbox()` dans `plugins.js` : Worker créé par une

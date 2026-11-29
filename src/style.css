@@ -944,3 +944,12 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
 #ed-tab-menu[hidden] { display: none; }
 #ed-tab-menu button { border: none; background: none; color: var(--fg); padding: 8px 14px; white-space: nowrap; }
 #ed-tab-menu button:hover { background: var(--bg-sel); }
+
+/* ─── Images ───────────────────────────────────────────────────────────── */
+.image-dlg[open] { width: min(420px, 92vw); margin: auto; }
+.image-dlg-title { margin: 0; padding: 8px 12px; background: var(--bg-bar); }
+.image-dlg-body { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; overflow: auto; }
+.image-dlg-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 8px; }
+.image-dlg img.t2t-image { align-self: center; max-height: 60vh; }
+img.t2t-image { max-width: 100%; }
+.file-item-image { cursor: pointer; }

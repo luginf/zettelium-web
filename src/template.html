@@ -60,6 +60,25 @@
       <span class="switch"><input type="checkbox" id="settings-tabs-enabled"><span class="switch-track"></span></span>
     </label>
 
+    <p class="settings-section-title" data-i18n="settings.imagesSection"></p>
+    <label class="settings-row settings-switch-row">
+      <span class="settings-row-info"><span data-i18n="settings.listImages"></span></span>
+      <span class="switch"><input type="checkbox" id="settings-list-images"><span class="switch-track"></span></span>
+    </label>
+    <p class="hint" data-i18n="settings.imageLocation"></p>
+    <div class="settings-radio-group" id="settings-image-location">
+      <label class="settings-radio-row"><input type="radio" name="settings-image-location" value="note"> <span data-i18n="settings.imageLocationNote"></span></label>
+      <label class="settings-radio-row"><input type="radio" name="settings-image-location" value="media"> <span data-i18n="settings.imageLocationMedia"></span></label>
+    </div>
+    <p class="hint" data-i18n="settings.imageNaming"></p>
+    <div class="settings-radio-group" id="settings-image-naming">
+      <label class="settings-radio-row"><input type="radio" name="settings-image-naming" value="original"> <span data-i18n="settings.imageNamingOriginal"></span></label>
+      <label class="settings-radio-row"><input type="radio" name="settings-image-naming" value="id"> <span data-i18n="settings.imageNamingId"></span></label>
+    </div>
+    <label class="settings-row"><span data-i18n="settings.imageMaxKb"></span>
+      <input type="number" id="settings-image-max-kb" min="0" step="50">
+    </label>
+
     <p class="settings-section-title" data-i18n="settings.sectionTheme"></p>
     <div class="settings-radio-group" id="settings-theme-mode">
       <label class="settings-radio-row"><input type="radio" name="settings-theme-mode" value="system"> <span data-i18n="common.system"></span></label>
@@ -381,6 +400,7 @@
               <button id="editor-menu-distraction-free" class="icon-label-btn"></button>
               <button id="editor-menu-search" class="icon-label-btn"></button>
               <button id="editor-menu-zk" class="icon-label-btn"></button>
+              <button id="editor-menu-image" class="icon-label-btn"></button>
               <hr style="margin:4px 0;border:0;border-top:1px solid currentColor;opacity:.25">
               <button id="editor-menu-plugins" class="icon-label-btn"></button>
               <button id="editor-menu-maintenance" class="icon-label-btn"></button>
@@ -442,6 +462,7 @@
           <div id="ed-context-menu" hidden>
             <button id="ed-ctx-follow-link" class="icon-label-btn action-row" hidden></button>
             <button id="ed-ctx-follow-link-tab" class="icon-label-btn action-row" hidden></button>
+            <button id="ed-ctx-rename-image" class="icon-label-btn action-row" hidden></button>
             <button id="ed-ctx-h1" class="icon-label-btn action-row"></button>
             <button id="ed-ctx-h2" class="icon-label-btn action-row"></button>
             <button id="ed-ctx-h3" class="icon-label-btn action-row"></button>
@@ -455,6 +476,7 @@
             <button id="ed-ctx-indent" class="icon-label-btn action-row"></button>
             <button id="ed-ctx-dedent" class="icon-label-btn action-row"></button>
             <button id="ed-ctx-date" class="icon-label-btn action-row"></button>
+            <button id="ed-ctx-insert-image" class="icon-label-btn action-row"></button>
             <button id="ed-ctx-eval" class="icon-label-btn action-row" hidden></button>
           </div>
         </div>

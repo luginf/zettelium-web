@@ -179,6 +179,10 @@ const Settings = (() => {
     syncRadioGroup('settings-language', State.settings.language);
     syncRadioGroup('settings-startup', State.settings.startupMode);
     el('settings-tabs-enabled').checked = State.settings.tabsEnabled;
+    el('settings-list-images').checked = State.settings.listImages;
+    syncRadioGroup('settings-image-location', State.settings.imageLocation);
+    syncRadioGroup('settings-image-naming', State.settings.imageNaming);
+    el('settings-image-max-kb').value = State.settings.imageMaxKb;
     syncRadioGroup('settings-markup', State.settings.markupPreference);
     el('settings-preview-link-titles').checked = State.settings.previewLinkTitles;
 
@@ -318,6 +322,11 @@ const Settings = (() => {
     el('settings-autosave').addEventListener('change', e => setAutosaveEnabled(e.target.checked));
     wireRadioGroup('settings-markup', value => setMarkupPreference(value));
     el('settings-tabs-enabled').addEventListener('change', e => setTabsEnabled(e.target.checked));
+    el('settings-list-images').addEventListener('change', e => setImageSetting('listImages', e.target.checked));
+    wireRadioGroup('settings-image-location', value => setImageSetting('imageLocation', value));
+    wireRadioGroup('settings-image-naming', value => setImageSetting('imageNaming', value));
+    el('settings-image-max-kb').addEventListener('change', e =>
+      setImageSetting('imageMaxKb', Math.max(0, parseInt(e.target.value, 10) || 0)));
     el('settings-preview-link-titles').addEventListener('change', e => setPreviewLinkTitles(e.target.checked));
     el('settings-toc-sidebar').addEventListener('change', e => setTocSidebarMode(e.target.checked));
     el('settings-file-list-sidebar').addEventListener('change', e => setFileListSidebarMode(e.target.checked));

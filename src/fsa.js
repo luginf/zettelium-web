@@ -33,6 +33,8 @@ const FSA = (() => {
   }
 
   function isNoteFileName(name, extensions, filterDisabled) {
+    // Une image n'est jamais une note, même avec « tous les fichiers ».
+    if (Attachments.isImageName(name)) return false;
     if (filterDisabled) return true;
     const lower = name.toLowerCase();
     return extensions.some(ext => lower.endsWith(ext));
@@ -60,6 +62,7 @@ const FSA = (() => {
   // came from browsing or from a recursive scan.
   async function listChildren(dirHandle, extensions, filterDisabled, prefix = '') {
     const files = [];
+    const images = [];
     const subdirs = [];
     for await (const [name, handle] of dirHandle.entries()) {
       if (handle.kind === 'directory') {
@@ -68,13 +71,18 @@ const FSA = (() => {
         continue;
       }
       if (handle.kind !== 'file') continue;
+      if (Attachments.isImageName(name)) {
+        images.push({ path: prefix + name, name, fileHandle: handle });
+        continue;
+      }
       if (!isNoteFileName(name, extensions, filterDisabled)) continue;
       const file = await handle.getFile();
       files.push({ path: prefix + name, name, fileHandle: handle, lastModified: file.lastModified, size: file.size });
     }
     files.sort((a, b) => a.name.localeCompare(b.name));
+    images.sort((a, b) => a.name.localeCompare(b.name));
     subdirs.sort((a, b) => a.name.localeCompare(b.name));
-    return { files, subdirs };
+    return { files, subdirs, images };
   }
 
   // Full recursive listing (subfolders included) — for the phase 4 indexer,

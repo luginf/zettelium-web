@@ -94,15 +94,15 @@ const Txt2TagsRegexes = (() => {
 
   // Extensions d'image reconnues, partagées entre la syntaxe txt2tags d'origine (PATT_IMG)
   // et la syntaxe markdown (PATT_MARKDOWN_IMG) ci-dessous.
-  const IMG_EXTENSIONS = String.raw`png|jpe?g|gif|eps|bmp|svg`;
+  const IMG_EXTENSIONS = String.raw`png|jpe?g|jpe|jfif|gif|eps|bmp|svg`;
 
   // [image.ext] — groupe nommé "path".
-  const PATT_IMG = String.raw`\[(?<path>[\w_,.+%$#@!?+~/-]+\.(?:${IMG_EXTENSIONS}))\]`;
+  const PATT_IMG = String.raw`\[(?<path>[\w\u00C0-\u024F_,.+%$#@!?+~/-]+\.(?:${IMG_EXTENSIONS}))\]`;
 
   // Extension Zettelium (pas dans txt2tags d'origine) : image markdown `![alt](chemin)`, en
   // plus du `[chemin]` txt2tags natif — parité avec zettelium-android (round 55). Le texte
   // alternatif est ignoré : l'AST `Image` ne porte qu'un chemin, comme pour PATT_IMG.
-  const PATT_MARKDOWN_IMG = String.raw`!\[[^\]]*\]\((?<path>[\w_,.+%$#@!?+~/-]+\.(?:${IMG_EXTENSIONS}))\)`;
+  const PATT_MARKDOWN_IMG = String.raw`!\[[^\]]*\]\((?<path>[\w\u00C0-\u024F_,.+%$#@!?+~/-]+\.(?:${IMG_EXTENSIONS}))\)`;
 
   // nom[:mot_de_passe] @
   const urlLoginPatt = `([${URL_LOGIN}]+(:${URL_PASS})?@)?`;
