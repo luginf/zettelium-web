@@ -267,6 +267,7 @@ const Repositories = (() => {
       if (repo.permission !== 'granted') return;
     }
     State.activeRepositoryId = repo.id;
+    Storage.setMeta('lastRepo', repo.id).catch(() => {});
     resetDirStack(); // always start browsing at the repo's root
     el('repo-screen').hidden = true;
     el('browser-screen').hidden = false;
@@ -322,8 +323,19 @@ const Repositories = (() => {
   // Rouvre la dernière note ouverte (au lancement). Silencieux si le dépôt n'est plus
   // autorisé (la demande de permission exige un geste de l'utilisateur) ou si la note a disparu.
   async function restoreLastNote() {
-    let last;
-    try { last = await Storage.getMeta('lastNote'); } catch (e) { return; }
+    const mode = State.settings.startupMode;
+    if (mode === 'home') return;
+    let last, lastRepo;
+    try {
+      last = await Storage.getMeta('lastNote');
+      lastRepo = await Storage.getMeta('lastRepo');
+    } catch (e) { return; }
+    if (mode === 'last_repo') {
+      const wanted = State.repositories.find(r => r.id === (lastRepo || (last && last.repoId)));
+      // Même limite que pour la note : sans permission accordée, on reste à l'accueil.
+      if (wanted && wanted.permission === 'granted') await open(wanted);
+      return;
+    }
     if (!last) return;
     const repo = State.repositories.find(r => r.id === last.repoId);
     if (!repo || repo.permission !== 'granted') return;

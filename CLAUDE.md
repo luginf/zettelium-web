@@ -2979,3 +2979,17 @@ OK, **non essayé dans un vrai navigateur** (FSA).
 - Les onglets suivent `rekeyFavorite`/`removeFavorite` (déjà appelés aux points de renommage/déplacement/suppression). Les fichiers sont retrouvés en descendant les handles du dépôt (l'index peut ne pas être prêt au lancement) ; un onglet introuvable est retiré. Menu clic droit : "Suivre le lien dans un nouvel onglet" en plus de "Suivre le lien".
 - Pas de raccourcis clavier (Ctrl+Tab/Ctrl+W sont réservés par le navigateur) ; clic milieu sur un onglet = fermer.
 - Vérifié en Brave headless + CDP avec dépôt factice (ajout, remplacement, remplacement par un doublon, nouvel onglet, clic, fermeture : état correct, aucune exception). `make test` 223/223. Le maintien de 500 ms sur un vrai lien d'aperçu n'est pas exercé.
+
+## Langues (2026-11-28)
+
+Interface en FR, EN, ES, DE (traductions ES/DE non relues par un natif). Chaînes : `src/i18n.js` (quatre blocs). Glossaire commun : CLAUDE.md de zettelium-desktop.
+
+## 2026-11-29 : report des nouveautés desktop
+
+1. Greffons : 6e paramètre `noteName`, résultat `{newNote}` via `Browser.openNewNoteDialogForPlugin`.
+2. Bouton "Valeur par défaut" sous les deux champs d'ID.
+3. Aide : `res/raw{,-en,-es,-de}/help.t2t` (Android), `src/help.js` (web). À tenir à jour avec les menus.
+4. Menu ⋮ du dépôt déroulant, avec Réglages et Aide. 5. Mode de démarrage (startupMode : last_note, last_repo, home).
+6. Sélecteur d'extension des nouvelles notes (déplace l'extension en tête de liste).
+7. Thème unique (Android ; couleurs dynamiques prioritaires, choisir une palette les coupe ; le web l'avait déjà). 8. Réglages : sous-page "Éditeur et aperçu".
+Vérifié en Chrome sans écran (CDP, dossier OPFS) : note dérivée, menu du dépôt, sous-page des réglages, aide, démarrage. Corrigé au passage : template.html (écran des réglages non fermé par le découpage en sous-page, test d'équilibre des div ajouté), bouton de sous-page resté visible ([hidden]), puces de l'aide, menu ⋮ resté ouvert derrière l'aide. Les dialogues en haut à gauche sont d'origine (reset margin: 0).

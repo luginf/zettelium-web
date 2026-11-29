@@ -42,6 +42,13 @@ const Plugins = (() => {
     if (typeof r === 'string') return { kind: 'text', text: r };
     if (!r || typeof r !== 'object') return null;
     if (typeof r.message === 'string') return { kind: 'message', text: r.message };
+    const n = r.newNote;
+    if (n && typeof n.name === 'string') {
+      // Un nom, pas un chemin : la note reste dans le dossier courant.
+      const name = n.name.replace(/[\t\r\n]+/g, ' ').trim();
+      if (!name || name.startsWith('.') || name.includes('/') || name.includes('\\')) return null;
+      return { kind: 'newNote', name, selectStart: Math.min(Math.max(n.selectStart | 0, 0), name.length) };
+    }
     const d = r.display;
     if (d && d.kind === 'html' && typeof d.html === 'string') {
       return { kind: 'html', title: String(d.title == null ? '' : d.title).replace(/[\r\n]+/g, ' '), html: d.html };
@@ -82,6 +89,22 @@ const Plugins = (() => {
     return { text: result.slice(0, index) + result.slice(index + CURSOR_MARKER.length), cursor: index };
   }
 
+  /** Premier nom libre à partir de `name`, en incrémentant son numéro final (x01, x02...).
+   *  `existing` : noms de fichiers du dossier en minuscules. */
+  function freeNoteName(name, existing, extensions) {
+    const digits = (name.match(/\d+$/) || [''])[0];
+    if (!digits || digits.length > 9) return name;
+    const stem = name.slice(0, name.length - digits.length);
+    const taken = candidate => {
+      const lower = candidate.toLowerCase();
+      return existing.has(extensions.some(ext => lower.endsWith(ext)) ? lower : lower + (extensions[0] || ''));
+    };
+    let number = Number(digits);
+    let candidate = name;
+    while (taken(candidate)) candidate = stem + String(++number).padStart(digits.length, '0');
+    return candidate;
+  }
+
   /** Greffons (`.js`) trouvés dans le sous-dossier `plugins/` du dépôt, ou `[]` s'il
    *  n'existe pas encore. */
   async function list(repo) {
@@ -114,7 +137,7 @@ const Plugins = (() => {
       try {
         (0, eval)(d.source);
         if (typeof Plugin !== 'undefined' && typeof Plugin.action === 'function') {
-          result = normalizeResult(Plugin.action(d.text, d.cursor, d.selection, d.choice, d.lang));
+          result = normalizeResult(Plugin.action(d.text, d.cursor, d.selection, d.choice, d.lang, d.noteName));
         }
       } catch (err) {
         result = null;
@@ -132,7 +155,7 @@ const Plugins = (() => {
    * `Plugin`/`Plugin.action` absent, ou délai dépassé — un greffon qui boucle indéfiniment ne
    * doit pas bloquer l'éditeur).
    */
-  function runAction(source, text, cursor, selection = '', choice = '', lang = 'en') {
+  function runAction(source, text, cursor, selection = '', choice = '', lang = 'en', noteName = '') {
     return new Promise(resolve => {
       const blobUrl = URL.createObjectURL(new Blob([WORKER_BODY], { type: 'application/javascript' }));
       const worker = new Worker(blobUrl);
@@ -153,7 +176,7 @@ const Plugins = (() => {
         clearTimeout(timeout);
         finish(null);
       };
-      worker.postMessage({ source, text, cursor, selection, choice, lang });
+      worker.postMessage({ source, text, cursor, selection, choice, lang, noteName });
     });
   }
 
@@ -251,5 +274,5 @@ const Plugins = (() => {
     });
   }
 
-  return { list, runAction, readMetadata, drawDisplay, htmlDocument, normalizeResult, normalizeChoices, stripCursorMarker };
+  return { freeNoteName, list, runAction, readMetadata, drawDisplay, htmlDocument, normalizeResult, normalizeChoices, stripCursorMarker };
 })();

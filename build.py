@@ -10,6 +10,7 @@ JS_ORDER = [
     'schemes.js',
     'icons.js',
     'i18n.js',
+    'help.js',
     'storage.js',
     'fsa.js',
     'txt2tags/regexes.js',

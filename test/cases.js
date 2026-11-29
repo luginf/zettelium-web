@@ -1430,7 +1430,7 @@ test('normalizeChoices cleans Plugin.choices', () => {
 });
 
 test('code-barres example plugin renders QR and Code 128 through the host contract', () => {
-  const file = require('node:path').join(__dirname, '..', '..', 'zettelium-plugins', 'examples', 'barcodes.js');
+  const file = require('node:path').join(__dirname, '..', '..', 'zettelium-plugins', 'plugins', 'barcodes.js');
   const source = require('node:fs').readFileSync(file, 'utf-8');
   const plugin = new Function(source + '; return Plugin;')();
   assert.deepEqual(Plugins.normalizeChoices(plugin.choices).map(c => c.id), ['qr', 'code128', 'ean13']);
@@ -1469,7 +1469,7 @@ test('htmlDocument wraps the body with a no-network CSP', () => {
 });
 
 test('abc-music example plugin returns an html page through the host contract', () => {
-  const file = require('node:path').join(__dirname, '..', '..', 'zettelium-plugins', 'examples', 'abc-music.js');
+  const file = require('node:path').join(__dirname, '..', '..', 'zettelium-plugins', 'plugins', 'abc-music.js');
   const source = require('node:fs').readFileSync(file, 'utf-8');
   const plugin = new Function(source + '; return Plugin;')();
   const note = 'x\n\nX:1\nT:Hi\nK:C\nCDEF|]\n\ny';
@@ -1478,4 +1478,63 @@ test('abc-music example plugin returns an html page through the host contract', 
   assert.equal(page.title, 'Hi');
   assert.ok(page.html.includes('ABCJS.renderAbc'));
   assert.equal(Plugins.normalizeResult(plugin.action('nothing', 2, '', '', 'en')).kind, 'message');
+});
+
+test('every interface language has the same keys and placeholders', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'i18n.js'), 'utf-8');
+  const body = src.slice(src.indexOf('const STRINGS = {'), src.indexOf("// 'system' (ou valeur"));
+  const strings = new Function(body + '; return STRINGS;')();
+  const params = value => (value.match(/\{\w+\}/g) || []).sort();
+  assert.deepEqual(Object.keys(strings).sort(), ['de', 'en', 'es', 'fr']);
+  for (const [lang, dict] of Object.entries(strings)) {
+    assert.deepEqual(Object.keys(dict).sort(), Object.keys(strings.fr).sort(), lang);
+    for (const key of Object.keys(dict)) assert.deepEqual(params(dict[key]), params(strings.fr[key]), `${lang} ${key}`);
+  }
+});
+
+test('plugin newNote result keeps a name and rejects paths', () => {
+  assert.deepEqual(Plugins.normalizeResult({ newNote: { name: 'a.b01', selectStart: 2 } }), { kind: 'newNote', name: 'a.b01', selectStart: 2 });
+  assert.equal(Plugins.normalizeResult({ newNote: { name: '../x' } }), null);
+  assert.equal(Plugins.normalizeResult({ newNote: { name: '.cache' } }), null);
+});
+
+test('free note name bumps the final number', () => {
+  const taken = new Set(['x01.txt', 'x02.txt']);
+  assert.equal(Plugins.freeNoteName('x01', taken, ['.txt']), 'x03');
+  assert.equal(Plugins.freeNoteName('x', new Set(['x.txt']), ['.txt']), 'x');
+});
+
+test('derived-note plugin proposes the last segment with 01', () => {
+  const file = require('node:path').join(__dirname, '..', '..', 'zettelium-plugins', 'plugins', 'derived-note.js');
+  const plugin = new Function(require('node:fs').readFileSync(file, 'utf-8') + '; return Plugin;')();
+  const result = Plugins.normalizeResult(plugin.action('', 0, '', '', 'en', 'maison.bricolage.plomberie'));
+  assert.equal(result.name, 'maison.bricolage.plomberie01');
+  assert.equal(result.name.slice(result.selectStart), 'plomberie01');
+});
+
+test('help exists and renders in every language', () => {
+  const path = require('node:path').join(__dirname, '..', 'src', 'help.js');
+  const body = require('node:fs').readFileSync(path, 'utf-8').split('// Tout élément `data-help`')[0].replace("'use strict';", '');
+  const texts = new Function(body + '; return HelpTexts;')();
+  assert.deepEqual(Object.keys(texts).sort(), ['de', 'en', 'es', 'fr']);
+  for (const text of Object.values(texts)) {
+    assert.ok(Txt2TagsRender.renderAstToHtml(Txt2TagsParser.parse(text, { keepBlankLines: true }), {}).includes('<h1'));
+    assert.ok(!text.includes('{{'));
+  }
+});
+
+test('template.html: every screen is a top-level element (balanced divs)', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'template.html'), 'utf-8')
+    .replace(/<!--[\s\S]*?-->/g, '');
+  let depth = 0;
+  const screens = {};
+  for (const m of html.matchAll(/<div\b[^>]*>|<\/div>/g)) {
+    if (m[0] === '</div>') { depth--; continue; }
+    const id = /id="([a-z-]+-screen)"/.exec(m[0]);
+    if (id) screens[id[1]] = depth;
+    depth++;
+  }
+  assert.equal(depth, 0);
+  assert.ok(Object.keys(screens).length >= 6);
+  for (const [id, d] of Object.entries(screens)) assert.equal(d, 0, id);
 });

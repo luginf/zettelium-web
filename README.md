@@ -30,7 +30,7 @@ This is the web port of `zettelium-android`, built with the same single-file, no
 - **Autosave** (opt-in, debounced, off by default).
 - **Table of contents**: either a quick modal popup, or an optional persistent side panel that docks next to the editor.
 - **Pinned file list** (opt-in): keeps the file browser visible as a sidebar next to the editor once you open a note, for quick navigation between notes.
-- **FR/EN interface language**, following the system language or set explicitly.
+- **FR/EN/ES/DE interface language**, following the system language or set explicitly.
 - **Durable `.ini` config** written to the primary repository, so settings survive a browser data wipe (the repository folders themselves still need to be re-authorized once, a File System Access API constraint that can't be worked around).
 
 ### Which ID counts as "the" note's Zettelkasten ID?
@@ -66,7 +66,7 @@ src/
   style.css              All CSS (custom properties for theming, no hardcoded colors)
   schemes.js             Built-in color schemes
   icons.js               Monochrome inline SVG icons
-  i18n.js                FR/EN interface strings
+  i18n.js                FR/EN/ES/DE interface strings
   storage.js             IndexedDB wrapper (repositories, settings, cursors, favorites)
   fsa.js                 File System Access API helpers
   txt2tags/

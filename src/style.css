@@ -299,6 +299,7 @@ input[type="text"], select {
 .settings-radio-row { display: flex; align-items: center; gap: 8px; padding: 6px 16px; cursor: pointer; }
 
 .settings-full-width-btn { display: block; width: 100%; margin: 6px 0 10px; text-align: center; }
+.settings-full-width-btn[hidden] { display: none; }
 
 /* CSS de la prévisualisation, éditable (round 25) — même apparence que
    #ed-input (monospace, fond de barre) mais en plus petit, ce champ n'a pas
@@ -916,3 +917,16 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
 #plugin-html-dlg[open] { width: min(900px, 96vw); height: 85vh; max-height: 90vh; }
 #plugin-html-frame { flex: 1; border: 0; background: #fff; width: 100%; }
 #plugin-html-dlg.fullscreen[open] { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; }
+
+#help-dlg { width: min(46rem, 94vw); height: 85vh; padding: 0; }
+#help-dlg[open] { display: flex; flex-direction: column; }
+#help-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; }
+#help-body { flex: 1; overflow: auto; padding: 0 16px; }
+#help-links { display: flex; gap: 16px; margin: 0; padding: 8px 16px; }
+#help-links a { color: var(--heading); }
+.browser-menu-check { display: flex; gap: 8px; align-items: center; padding: 8px 14px; white-space: nowrap; }
+#browser-menu .dialog-hr { width: 100%; margin: 4px 0; }
+#help-body ul, #help-body ol { padding-left: 1.4em; }
+#help-body h1, #help-body h2, #help-body p, #help-body ul { margin: 0.6em 0; }
+#browser-menu-help::before, #editor-menu-help::before { content: '?'; width: 18px; flex-shrink: 0; text-align: center; }
+.browser-menu-check { font-size: 13px; }

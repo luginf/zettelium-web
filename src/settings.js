@@ -52,6 +52,7 @@ const Settings = (() => {
   // condition depuis le réglage + l'écran de retour) : elle ne peut être
   // présente que si `editor.js` a réellement mis les deux écrans en scène.
   function open(returnScreenId = 'repo-screen') {
+    showPage(false);
     _returnScreenId = returnScreenId;
     _returnIsStickyWorkspace = document.body.classList.contains('sticky-workspace-active');
     if (_returnIsStickyWorkspace) {
@@ -63,6 +64,23 @@ const Settings = (() => {
     }
     el('settings-screen').hidden = false;
     sync();
+  }
+
+  // Sous-page "Éditeur et aperçu".
+  function showPage(editor) {
+    el('settings-main-page').hidden = editor;
+    el('settings-editor-page-btn').hidden = editor;
+    el('settings-editor-page').hidden = !editor;
+    const title = el('settings-title');
+    title.dataset.i18n = editor ? 'settings.editorPage' : 'settings.screenTitle';
+    title.textContent = I18n.t(title.dataset.i18n);
+    el('settings-body').scrollTop = 0;
+  }
+
+  // "Retour" revient d'abord de la sous-page à la page principale.
+  function back() {
+    if (!el('settings-editor-page').hidden) showPage(false);
+    else close();
   }
 
   function close() {
@@ -159,8 +177,10 @@ const Settings = (() => {
     el('settings-preview-css').value = State.settings.previewCustomCss || PreviewStyle.DEFAULT_CSS;
 
     syncRadioGroup('settings-language', State.settings.language);
+    syncRadioGroup('settings-startup', State.settings.startupMode);
 
     el('settings-extensions-input').value = State.settings.noteExtensions;
+    populateDefaultExtension();
     el('settings-extensions-all').checked = State.settings.noteExtensionsFilterDisabled;
     el('settings-extensions-input').disabled = State.settings.noteExtensionsFilterDisabled;
     el('settings-search-accent-sensitive').checked = State.settings.searchAccentSensitive;
@@ -177,7 +197,27 @@ const Settings = (() => {
   // réglages sont indépendants (une regex n'est pas inversible en général,
   // voir zettelkasten.js), cet aperçu aide à les garder cohérents sans les
   // déduire automatiquement l'un de l'autre (même aide visuelle qu'Android).
+  function populateDefaultExtension() {
+    const select = el('settings-default-extension');
+    const list = noteExtensionsList().map(x => x.slice(1));
+    select.innerHTML = '';
+    for (const ext of new Set([...list, 'txt', 'md', 't2t'])) select.add(new Option('.' + ext, ext));
+    select.value = list[0];
+  }
+
+  // Boutons "Valeur par défaut", visibles seulement si la valeur diffère.
+  function updateIdResets() {
+    for (const [id, current, fallback] of [
+      ['settings-id-pattern-reset', State.settings.idPattern, ZettelkastenLinks.DEFAULT_ID_REGEX.source],
+      ['settings-id-format-reset', State.settings.idGenerationFormat, ZettelkastenLinks.DEFAULT_ID_FORMAT],
+    ]) {
+      el(id).hidden = current === fallback;
+      el(id).textContent = I18n.t('settings.idDefault', { value: fallback });
+    }
+  }
+
   function updateIdPreview() {
+    updateIdResets();
     const generated = ZettelkastenLinks.generateId(new Date(), State.settings.idGenerationFormat);
     const regex = ZettelkastenLinks.compileIdRegex(State.settings.idPattern);
     const recognised = regex.test(generated);
@@ -245,7 +285,11 @@ const Settings = (() => {
   function init() {
     el('repo-settings-btn').innerHTML = Icons.gear();
     el('repo-settings-btn').addEventListener('click', () => open('repo-screen'));
-    el('settings-back-btn').addEventListener('click', close);
+    el('settings-back-btn').addEventListener('click', back);
+    el('settings-editor-page-btn').addEventListener('click', () => showPage(true));
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !el('settings-screen').hidden && !el('settings-editor-page').hidden && !document.querySelector('dialog[open]')) showPage(false);
+    });
     // `updateIdPreview()` construit un texte dynamique (I18n.t) — pas
     // couvert par le sweep `data-i18n` générique, statique.
     document.addEventListener('i18n:apply', () => {
@@ -286,14 +330,36 @@ const Settings = (() => {
     wireRadioGroup('settings-theme-mode', value => setThemeMode(value));
     el('settings-edit-theme-btn').addEventListener('click', () => ThemeEditor.openList(sync));
     wireRadioGroup('settings-language', value => setLanguage(value));
+    wireRadioGroup('settings-startup', value => setStartupMode(value));
 
-    el('settings-extensions-input').addEventListener('change', e => setNoteExtensions(e.target.value));
+    el('settings-extensions-input').addEventListener('change', async e => {
+      await setNoteExtensions(e.target.value);
+      populateDefaultExtension();
+    });
+    // La première extension de la liste est celle des nouvelles notes : choisir la déplace en tête.
+    el('settings-default-extension').addEventListener('change', async e => {
+      const chosen = e.target.value;
+      const list = noteExtensionsList().map(x => x.slice(1));
+      await setNoteExtensions([chosen, ...list.filter(x => x !== chosen)].join(', '));
+      el('settings-extensions-input').value = State.settings.noteExtensions;
+      populateDefaultExtension();
+    });
     el('settings-extensions-all').addEventListener('change', async e => {
       await setNoteExtensionsFilterDisabled(e.target.checked);
       sync();
     });
     el('settings-search-accent-sensitive').addEventListener('change', e => {
       setSearchAccentSensitive(e.target.checked);
+    });
+    el('settings-id-pattern-reset').addEventListener('click', async () => {
+      await setIdPattern(ZettelkastenLinks.DEFAULT_ID_REGEX.source);
+      el('settings-id-pattern').value = State.settings.idPattern;
+      updateIdPreview();
+    });
+    el('settings-id-format-reset').addEventListener('click', async () => {
+      await setIdGenerationFormat(ZettelkastenLinks.DEFAULT_ID_FORMAT);
+      el('settings-id-format').value = State.settings.idGenerationFormat;
+      updateIdPreview();
     });
     el('settings-id-pattern').addEventListener('input', async e => {
       await setIdPattern(e.target.value);

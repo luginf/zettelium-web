@@ -125,6 +125,7 @@ const Editor = (() => {
   function rememberLastNote() {
     if (!_repo || !_file) return;
     Storage.setMeta('lastNote', { repoId: _repo.id, path: _file.path }).catch(() => {});
+    Storage.setMeta('lastRepo', _repo.id).catch(() => {});
   }
 
   // Le curseur n'était enregistré qu'à la fermeture de la note : fermer l'onglet le perdait.
@@ -1899,9 +1900,14 @@ const Editor = (() => {
       choice = await askPluginChoice(plugin.displayName, plugin.choices);
       if (choice === null) return;
     }
-    const result = await Plugins.runAction(plugin.source, input.value, cursor, selection, choice, I18n.effectiveLanguage());
+    const result = await Plugins.runAction(plugin.source, input.value, cursor, selection, choice, I18n.effectiveLanguage(),
+      _file.name.replace(/\.[^.]*$/, ''));
     if (result === null) {
       alert(I18n.t('editor.pluginFailed'));
+      return;
+    }
+    if (result.kind === 'newNote') {
+      await Browser.openNewNoteDialogForPlugin(_file.path, result.name, result.selectStart);
       return;
     }
     if (result.kind === 'message') {
@@ -2100,6 +2106,7 @@ const Editor = (() => {
     el('editor-menu-encrypt').addEventListener('click', runMenuAction(openEncryptDialog));
     el('editor-menu-decrypt').addEventListener('click', runMenuAction(() => el('decrypt-note-dlg').showModal()));
     el('editor-menu-settings').addEventListener('click', runMenuAction(() => Settings.open('editor-screen')));
+    el('editor-menu-help').addEventListener('click', runMenuAction(() => {})); // ferme le menu (voir help.js)
 
     document.addEventListener('click', e => {
       if (el('editor-menu').hidden) return;

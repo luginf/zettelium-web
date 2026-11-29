@@ -795,6 +795,28 @@ const Browser = (() => {
     Editor.openOther(file);
   }
 
+  // Note proposée par un greffon, à côté de `filePath`, la fin du nom sélectionnée.
+  async function openNewNoteDialogForPlugin(filePath, name, selectStart) {
+    const repo = activeRepository();
+    if (!repo) return;
+    const parts = filePath.split('/').filter(Boolean);
+    parts.pop();
+    let handle, free;
+    try {
+      handle = await FSA.getParentDirHandle(repo.dirHandle, filePath);
+      const { files } = await FSA.listChildren(handle, [], true);
+      free = Plugins.freeNoteName(name, new Set(files.map(f => f.name.toLowerCase())), noteExtensionsList());
+    } catch (e) {
+      alert(I18n.t('browser.newNoteFailed', { error: e.message }));
+      return;
+    }
+    _newNoteTarget = { handle, path: parts.length ? parts.join('/') + '/' : '' };
+    el('new-note-input').value = free;
+    el('new-note-dlg').showModal();
+    el('new-note-input').focus();
+    el('new-note-input').setSelectionRange(Math.min(selectStart, free.length), free.length);
+  }
+
   // Ligne de texte cliquable dans "Options du dépôt" (jamais une icône
   // isolée dans la barre — demande explicite : rien de potentiellement
   // destructif en accès direct sans contexte). Reste désactivée + relabellisée
@@ -925,6 +947,7 @@ const Browser = (() => {
   // ouvrir/fermer/clic-extérieur/Échap que `editor.js`'s `#editor-menu`.
 
   function openBrowserMenu() {
+    syncRepoOptionsUI();
     el('browser-menu').hidden = false;
   }
 
@@ -966,7 +989,7 @@ const Browser = (() => {
     el('note-actions-new').innerHTML = `${Icons.filePlus()} ${I18n.t('browser.newNoteTitle')}`;
     el('note-actions-delete').innerHTML = `${Icons.trash()} ${I18n.t('common.delete')}`;
     el('note-rename-confirm').innerHTML = `${Icons.save()} ${I18n.t('common.rename')}`;
-    el('browser-menu-repo-options').innerHTML = `${Icons.gear()} ${I18n.t('browser.repoOptionsTitle')}`;
+    el('browser-menu-repo-options').innerHTML = `${Icons.edit()} ${I18n.t('browser.renameRepo')}`;
     el('repo-options-color').innerHTML = `${Icons.droplet()} ${I18n.t('repo.colorTooltip')}`;
     el('repo-options-remove').innerHTML = `${Icons.trash()} ${I18n.t('repo.removeTooltip')}`;
     el('browser-new-note-btn').innerHTML = Icons.filePlus();
@@ -1042,6 +1065,7 @@ const Browser = (() => {
     el('browser-menu-btn').addEventListener('click', toggleBrowserMenu);
     el('browser-menu-repo-options').addEventListener('click', runBrowserMenuAction(openRepoOptions));
     el('browser-menu-settings').addEventListener('click', runBrowserMenuAction(() => Settings.open('browser-screen')));
+    el('browser-menu-help').addEventListener('click', runBrowserMenuAction(() => {})); // ferme le menu (voir help.js)
     document.addEventListener('click', e => {
       if (el('browser-menu').hidden) return;
       if (e.target === el('browser-menu-btn') || el('browser-menu').contains(e.target)) return;
@@ -1097,20 +1121,21 @@ const Browser = (() => {
     el('repo-options-close').addEventListener('click', () => el('repo-options-dlg').close());
     el('repo-options-rename-save').addEventListener('click', confirmRenameRepositoryFromOptions);
     el('repo-options-name-input').addEventListener('keydown', e => { if (e.key === 'Enter') confirmRenameRepositoryFromOptions(); });
-    el('repo-options-repair').addEventListener('click', repairAllLinks);
+    el('repo-options-repair').addEventListener('click', runBrowserMenuAction(repairAllLinks));
     el('repo-options-include-extension').addEventListener('change', async e => {
       const repo = activeRepository();
       if (!repo) return;
       await setIncludeExtensionInLinks(repo, e.target.checked);
     });
-    el('repo-options-color').addEventListener('click', pickRepoColorFromOptions);
-    el('repo-options-remove').addEventListener('click', removeRepositoryFromOptions);
+    el('repo-options-color').addEventListener('click', runBrowserMenuAction(pickRepoColorFromOptions));
+    el('repo-options-remove').addEventListener('click', runBrowserMenuAction(removeRepositoryFromOptions));
+    el('browser-menu-help').addEventListener('click', closeBrowserMenu);
   }
 
   // matchesQuery/renderFileRow/contentExcerpt/reindexAllRepos exportés pour
   // repositories.js (recherche depuis l'accueil, round 28) - réutilise le
   // même matching, rendu de ligne et déclenchement d'indexation plutôt que
   // de les dupliquer.
-  return { init, render, rescan, openActive, matchesQuery, renderFileRow, contentExcerpt, reindexAllRepos };
+  return { init, render, rescan, openActive, matchesQuery, renderFileRow, contentExcerpt, reindexAllRepos, openNewNoteDialogForPlugin };
 })();
 

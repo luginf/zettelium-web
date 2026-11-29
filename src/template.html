@@ -15,6 +15,7 @@
   <div id="repo-header">
     <span id="repo-title">Zettelium</span>
     <button id="repo-settings-btn" data-i18n-title="common.settings" class="icon-btn"></button>
+    <button id="repo-help-btn" data-help data-i18n-title="help.title">?</button>
     <button id="repo-add-btn" data-i18n-title="repo.addTooltip" data-i18n="repo.addButton"></button>
   </div>
   <!-- Recherche depuis l'accueil (round 28, comme zettelium-android :
@@ -41,9 +42,18 @@
 <div id="settings-screen" hidden>
   <div id="settings-header">
     <button id="settings-back-btn" data-i18n-title="common.back">←</button>
-    <span data-i18n="settings.screenTitle"></span>
+    <span id="settings-title" data-i18n="settings.screenTitle"></span>
   </div>
   <div id="settings-body">
+    <button id="settings-editor-page-btn" class="settings-full-width-btn" data-i18n="settings.editorPage"></button>
+    <div id="settings-main-page">
+    <p class="settings-section-title" data-i18n="settings.startupSection"></p>
+    <div class="settings-radio-group" id="settings-startup">
+      <label class="settings-radio-row"><input type="radio" name="settings-startup" value="last_note"> <span data-i18n="settings.startupNote"></span></label>
+      <label class="settings-radio-row"><input type="radio" name="settings-startup" value="last_repo"> <span data-i18n="settings.startupRepo"></span></label>
+      <label class="settings-radio-row"><input type="radio" name="settings-startup" value="home"> <span data-i18n="settings.startupHome"></span></label>
+    </div>
+
     <p class="settings-section-title" data-i18n="settings.sectionTheme"></p>
     <div class="settings-radio-group" id="settings-theme-mode">
       <label class="settings-radio-row"><input type="radio" name="settings-theme-mode" value="system"> <span data-i18n="common.system"></span></label>
@@ -65,6 +75,60 @@
     </div>
     <button id="settings-edit-theme-btn" class="settings-full-width-btn" data-i18n="settings.editColors"></button>
 
+    <p class="settings-section-title" data-i18n="settings.sectionLanguage"></p>
+    <div class="settings-radio-group" id="settings-language">
+      <label class="settings-radio-row"><input type="radio" name="settings-language" value="system"> <span data-i18n="common.system"></span></label>
+      <!-- "Français"/"English" volontairement non traduits : dans un
+           sélecteur de langue, chaque option s'affiche dans sa propre
+           langue (même convention qu'Android's AppLanguage.nativeLabel). -->
+      <label class="settings-radio-row"><input type="radio" name="settings-language" value="fr"> <span>Français</span></label>
+      <label class="settings-radio-row"><input type="radio" name="settings-language" value="en"> <span>English</span></label>
+      <label class="settings-radio-row"><input type="radio" name="settings-language" value="es"> <span>Español</span></label>
+      <label class="settings-radio-row"><input type="radio" name="settings-language" value="de"> <span>Deutsch</span></label>
+    </div>
+
+    <p class="settings-section-title" data-i18n="settings.sectionFiles"></p>
+    <label class="settings-row"><span data-i18n="settings.extensionsLabel"></span>
+      <input type="text" id="settings-extensions-input" autocomplete="off">
+    </label>
+    <label class="settings-row"><span data-i18n="settings.defaultExtension"></span>
+      <select id="settings-default-extension"></select>
+    </label>
+    <label class="settings-row settings-switch-row">
+      <span class="settings-row-info">
+        <span data-i18n="settings.extensionsAllLabel"></span>
+        <span class="settings-row-desc" data-i18n="settings.extensionsAllDesc"></span>
+      </span>
+      <span class="switch"><input type="checkbox" id="settings-extensions-all"><span class="switch-track"></span></span>
+    </label>
+
+    <p class="settings-section-title" data-i18n="settings.sectionSearch"></p>
+    <label class="settings-row settings-switch-row">
+      <span class="settings-row-info">
+        <span data-i18n="settings.searchAccentSensitiveLabel"></span>
+        <span class="settings-row-desc" data-i18n="settings.searchAccentSensitiveDesc"></span>
+      </span>
+      <span class="switch"><input type="checkbox" id="settings-search-accent-sensitive"><span class="switch-track"></span></span>
+    </label>
+
+    <p class="settings-section-title" data-i18n="settings.sectionZettelkasten"></p>
+    <label class="settings-row"><span data-i18n="settings.idPatternLabel"></span>
+      <input type="text" id="settings-id-pattern" autocomplete="off">
+    </label>
+    <button id="settings-id-pattern-reset" class="settings-full-width-btn" hidden></button>
+    <label class="settings-row"><span data-i18n="settings.idFormatLabel"></span>
+      <input type="text" id="settings-id-format" autocomplete="off">
+    </label>
+    <button id="settings-id-format-reset" class="settings-full-width-btn" hidden></button>
+    <p id="settings-id-preview" class="hint"></p>
+
+    <p class="settings-section-title" data-i18n="settings.sectionPlugins"></p>
+    <label class="settings-row"><span data-i18n="settings.globalPluginsRepoLabel"></span>
+      <select id="settings-global-plugins-repo"></select>
+    </label>
+    <p class="hint" data-i18n="settings.globalPluginsRepoHelp"></p>
+    </div>
+    <div id="settings-editor-page" hidden>
     <p class="settings-section-title" data-i18n="settings.sectionEditor"></p>
     <label class="settings-row"><span data-i18n="settings.fontLabel"></span>
       <select id="settings-editor-font"></select>
@@ -142,51 +206,7 @@
     <textarea id="settings-preview-css" class="settings-css-textarea" spellcheck="false" autocomplete="off"></textarea>
     <button id="settings-preview-css-reset" class="settings-full-width-btn" data-i18n="settings.previewCssReset"></button>
 
-    <p class="settings-section-title" data-i18n="settings.sectionLanguage"></p>
-    <div class="settings-radio-group" id="settings-language">
-      <label class="settings-radio-row"><input type="radio" name="settings-language" value="system"> <span data-i18n="common.system"></span></label>
-      <!-- "Français"/"English" volontairement non traduits : dans un
-           sélecteur de langue, chaque option s'affiche dans sa propre
-           langue (même convention qu'Android's AppLanguage.nativeLabel). -->
-      <label class="settings-radio-row"><input type="radio" name="settings-language" value="fr"> <span>Français</span></label>
-      <label class="settings-radio-row"><input type="radio" name="settings-language" value="en"> <span>English</span></label>
     </div>
-
-    <p class="settings-section-title" data-i18n="settings.sectionFiles"></p>
-    <label class="settings-row"><span data-i18n="settings.extensionsLabel"></span>
-      <input type="text" id="settings-extensions-input" autocomplete="off">
-    </label>
-    <label class="settings-row settings-switch-row">
-      <span class="settings-row-info">
-        <span data-i18n="settings.extensionsAllLabel"></span>
-        <span class="settings-row-desc" data-i18n="settings.extensionsAllDesc"></span>
-      </span>
-      <span class="switch"><input type="checkbox" id="settings-extensions-all"><span class="switch-track"></span></span>
-    </label>
-
-    <p class="settings-section-title" data-i18n="settings.sectionSearch"></p>
-    <label class="settings-row settings-switch-row">
-      <span class="settings-row-info">
-        <span data-i18n="settings.searchAccentSensitiveLabel"></span>
-        <span class="settings-row-desc" data-i18n="settings.searchAccentSensitiveDesc"></span>
-      </span>
-      <span class="switch"><input type="checkbox" id="settings-search-accent-sensitive"><span class="switch-track"></span></span>
-    </label>
-
-    <p class="settings-section-title" data-i18n="settings.sectionZettelkasten"></p>
-    <label class="settings-row"><span data-i18n="settings.idPatternLabel"></span>
-      <input type="text" id="settings-id-pattern" autocomplete="off">
-    </label>
-    <label class="settings-row"><span data-i18n="settings.idFormatLabel"></span>
-      <input type="text" id="settings-id-format" autocomplete="off">
-    </label>
-    <p id="settings-id-preview" class="hint"></p>
-
-    <p class="settings-section-title" data-i18n="settings.sectionPlugins"></p>
-    <label class="settings-row"><span data-i18n="settings.globalPluginsRepoLabel"></span>
-      <select id="settings-global-plugins-repo"></select>
-    </label>
-    <p class="hint" data-i18n="settings.globalPluginsRepoHelp"></p>
   </div>
 </div>
 
@@ -251,7 +271,14 @@
       <button id="browser-menu-btn" data-i18n-title="browser.moreTooltip">⋮</button>
       <div id="browser-menu" hidden>
         <button id="browser-menu-repo-options" class="icon-label-btn action-row"></button>
+        <button id="repo-options-repair" class="icon-label-btn action-row"></button>
+        <label class="browser-menu-check"><input type="checkbox" id="repo-options-include-extension"> <span data-i18n="browser.includeExtensionLabel"></span></label>
+        <button id="repo-options-color" class="icon-label-btn action-row"></button>
+        <hr class="dialog-hr">
         <button id="browser-menu-settings" class="icon-label-btn action-row"></button>
+        <button id="browser-menu-help" class="icon-label-btn action-row" data-help data-i18n="help.title"></button>
+        <hr class="dialog-hr">
+        <button id="repo-options-remove" class="icon-label-btn action-row"></button>
       </div>
     </div>
     <!-- Liste de fichiers épinglée (round 32) : referme la liste pour
@@ -282,10 +309,23 @@
      `body.sticky-workspace-active` est posée par editor.js. -->
 <div id="file-list-sidebar-resizer" data-i18n-title="browser.resizeSidebarTooltip"></div>
 
+<!-- Aide -->
+<dialog id="help-dlg">
+  <div id="help-header">
+    <span data-i18n="help.title"></span>
+    <button id="help-close" data-i18n-title="common.close">✕</button>
+  </div>
+  <div id="help-body"></div>
+  <p id="help-links">
+    <a href="https://github.com/luginf/zettelium-web" target="_blank" rel="noopener" data-i18n="help.project"></a>
+    <a href="https://github.com/luginf/zettelium-desktop" target="_blank" rel="noopener">Zettelium Desktop</a>
+  </p>
+</dialog>
+
 <!-- Repository options -->
 <dialog id="repo-options-dlg">
   <div id="repo-options-header">
-    <span data-i18n="browser.repoOptionsTitle"></span>
+    <span data-i18n="browser.renameRepo"></span>
     <button id="repo-options-close" data-i18n-title="common.close">✕</button>
   </div>
   <div id="repo-options-body">
@@ -294,30 +334,6 @@
       <button id="repo-options-rename-save" data-i18n-title="common.rename" class="icon-btn"></button>
     </label>
 
-    <hr class="dialog-hr">
-
-    <button id="repo-options-repair" class="icon-label-btn action-row"></button>
-
-    <hr class="dialog-hr">
-
-    <label class="settings-row settings-switch-row">
-      <span class="settings-row-info">
-        <span data-i18n="browser.includeExtensionLabel"></span>
-        <span class="settings-row-desc" data-i18n="browser.includeExtensionDesc"></span>
-      </span>
-      <span class="switch"><input type="checkbox" id="repo-options-include-extension"><span class="switch-track"></span></span>
-    </label>
-
-    <hr class="dialog-hr">
-
-    <!-- "Couleur du dépôt"/"Retirer le dépôt" — round "inventaire d'UI comparable", demande
-         explicite de l'utilisateur : unifié avec android/desktop, jusqu'ici accessibles
-         seulement depuis l'écran liste des dépôts. -->
-    <button id="repo-options-color" class="icon-label-btn action-row"></button>
-
-    <hr class="dialog-hr">
-
-    <button id="repo-options-remove" class="icon-label-btn action-row"></button>
   </div>
 </dialog>
 
@@ -359,6 +375,7 @@
             <button id="editor-menu-backup-create" class="icon-label-btn"></button>
             <button id="editor-menu-backup-restore" class="icon-label-btn"></button>
             <button id="editor-menu-settings" class="icon-label-btn"></button>
+        <button id="editor-menu-help" class="icon-label-btn" data-help data-i18n="help.title"></button>
           </div>
         </div>
       </div>

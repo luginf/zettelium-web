@@ -51,6 +51,8 @@ const State = {
     // chaque changement (`navigator.language`), retombant sur le français
     // si la langue système n'est pas supportée.
     language: 'system',
+    // Au lancement : 'last_note' | 'last_repo' | 'home'.
+    startupMode: 'last_note',
 
     // Editor typography (phase 6, "sur le modèle de zettelium-android" —
     // SettingsScreen.kt's "Éditeur" section: font family/size, margins,
@@ -233,6 +235,7 @@ async function maybeRestoreDurableConfig(repo) {
     setScheme(State.settings.scheme),
     setThemeMode(State.settings.themeMode),
     setLanguage(State.settings.language),
+    setStartupMode(State.settings.startupMode),
     setEditorFontFamily(State.settings.editorFontFamily),
     setEditorFontSize(State.settings.editorFontSize),
     setEditorMarginX(State.settings.editorMarginX),
@@ -298,6 +301,7 @@ async function loadState() {
   State.repositories = (repos || []).sort((a, b) => a.order - b.order);
   State.favorites = new Set(await Storage.getAllFavorites());
   State.settings.noteSortFavoritesFirst = (await Storage.getMeta('noteSortFavoritesFirst')) === true;
+  State.settings.startupMode = (await Storage.getMeta('startupMode')) || 'last_note';
   if (noteExtensions !== undefined) State.settings.noteExtensions = noteExtensions;
   if (filterDisabled !== undefined) State.settings.noteExtensionsFilterDisabled = filterDisabled;
   // .trim() on load (not just on write) — a leading/trailing space in a
@@ -516,6 +520,12 @@ async function setThemeMode(value) {
   State.settings.themeMode = value;
   await Storage.setMeta('themeMode', value);
   applyTheme(State.settings.scheme, State.settings.themeMode);
+  scheduleDurableExport();
+}
+
+async function setStartupMode(value) {
+  State.settings.startupMode = value;
+  await Storage.setMeta('startupMode', value);
   scheduleDurableExport();
 }
 
