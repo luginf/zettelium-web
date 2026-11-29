@@ -11,13 +11,9 @@
 //     action: function(text) { return text.toUpperCase(); }
 //   };
 //
-// Exécuté dans un Web Worker isolé (créé depuis une URL Blob — pas de fichier
-// séparé à servir, cohérent avec le reste de l'appli : un seul `zettelium
-// .html` autonome) : aucun accès au DOM ni à la page hôte, seule la fonction
-// `action` communique via `postMessage`. Contrairement à QuickJS côté
-// Android (zettelium-android's `plugin/PluginHost.kt`), un Worker garde un
-// accès réseau (`fetch`/`XMLHttpRequest`) par défaut — limite connue de
-// cette v1, voir la section "Questions ouvertes" du CLAUDE.md des greffons.
+// Exécuté dans un Web Worker jetable, enfermé dans une iframe d'origine opaque sans
+// réseau (voir `sandbox` ci-dessous) : ni DOM, ni dossiers des dépôts, seuls les
+// arguments d'`action` entrent et son résultat sort.
 //
 // `action(text, cursor)` reçoit aussi la position du curseur (second
 // paramètre, décalage de caractère dans `text`) — un greffon qui n'en a pas
@@ -146,38 +142,73 @@ const Plugins = (() => {
     };
   `;
 
+  // Tout code de greffon (nom, choix, action) s'exécute dans un Worker créé par une iframe
+  // `sandbox="allow-scripts"` (origine opaque : ni IndexedDB ni dossiers des dépôts) sous une CSP
+  // sans aucune source réseau, héritée par le Worker et par ceux qu'il créerait.
+  const SANDBOX_CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:";
+  const FRAME_SCRIPT = `
+    addEventListener('message', function (e) {
+      var m = e.data;
+      var worker = new Worker(URL.createObjectURL(new Blob([m.body], { type: 'application/javascript' })));
+      worker.onmessage = function (w) { parent.postMessage({ id: m.id, data: w.data }, '*'); };
+      worker.onerror = function () { parent.postMessage({ id: m.id, data: null }, '*'); };
+      worker.postMessage(m.input);
+    }, { once: true });
+    parent.postMessage({ ready: true }, '*');
+  `;
+  let _sandboxId = 0;
+
+  /** Lance `body` (code du Worker) avec `input` dans le bac à sable ; `null` si échec ou délai dépassé. */
+  function sandbox(body, input) {
+    return new Promise(resolve => {
+      const id = ++_sandboxId;
+      const frame = document.createElement('iframe');
+      frame.setAttribute('sandbox', 'allow-scripts');
+      frame.hidden = true;
+      const finish = value => {
+        clearTimeout(timeout);
+        window.removeEventListener('message', onMessage);
+        frame.remove(); // arrête aussi le Worker
+        resolve(value);
+      };
+      const onMessage = e => {
+        if (e.source !== frame.contentWindow || !e.data) return;
+        if (e.data.ready) frame.contentWindow.postMessage({ id, body, input }, '*');
+        else if (e.data.id === id) finish(e.data.data || null);
+      };
+      const timeout = setTimeout(() => finish(null), 5000);
+      window.addEventListener('message', onMessage);
+      frame.srcdoc = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'
+        + SANDBOX_CSP + '"><script>' + FRAME_SCRIPT + '</' + 'script>';
+      document.body.appendChild(frame);
+    });
+  }
+
+  /** Revalide côté appli un résultat venu du bac à sable : le greffon peut y avoir tout redéfini. */
+  function sanitizeResult(r) {
+    if (!r || typeof r !== 'object') return null;
+    if (r.kind === 'text') return typeof r.text === 'string' ? { kind: 'text', text: r.text } : null;
+    if (r.kind === 'message') return normalizeResult({ message: r.text });
+    if (r.kind === 'newNote') return normalizeResult({ newNote: { name: r.name, selectStart: r.selectStart } });
+    if (r.kind === 'html') return normalizeResult({ display: { kind: 'html', title: r.title, html: r.html } });
+    if (r.kind === 'display') {
+      return normalizeResult({ display: { kind: r.bars ? 'bars' : 'matrix', title: r.title, caption: r.caption, modules: r.modules } });
+    }
+    return null;
+  }
+
   /**
    * Exécute `source` (le texte d'un greffon) sur `text` (à partir de `cursor`, la position
-   * du curseur au moment de l'appel) dans un Worker jetable — un par appel, jamais réutilisé
+   * du curseur au moment de l'appel) dans un Worker jetable (voir `sandbox`) - un par appel, jamais réutilisé
    * entre deux exécutions (même principe que `PluginHost` côté Android : pas de mémoire
    * persistante d'un appel à l'autre). `selection` = texte sélectionné, `choice` = id choisi
    * parmi `Plugin.choices`. Résout `null` en cas d'échec (exception JS,
    * `Plugin`/`Plugin.action` absent, ou délai dépassé — un greffon qui boucle indéfiniment ne
    * doit pas bloquer l'éditeur).
    */
-  function runAction(source, text, cursor, selection = '', choice = '', lang = 'en', noteName = '') {
-    return new Promise(resolve => {
-      const blobUrl = URL.createObjectURL(new Blob([WORKER_BODY], { type: 'application/javascript' }));
-      const worker = new Worker(blobUrl);
-      let settled = false;
-      const finish = value => {
-        if (settled) return;
-        settled = true;
-        worker.terminate();
-        URL.revokeObjectURL(blobUrl);
-        resolve(value);
-      };
-      const timeout = setTimeout(() => finish(null), 5000);
-      worker.onmessage = e => {
-        clearTimeout(timeout);
-        finish(e.data.result || null);
-      };
-      worker.onerror = () => {
-        clearTimeout(timeout);
-        finish(null);
-      };
-      worker.postMessage({ source, text, cursor, selection, choice, lang, noteName });
-    });
+  async function runAction(source, text, cursor, selection = '', choice = '', lang = 'en', noteName = '') {
+    const reply = await sandbox(WORKER_BODY, { source, text, cursor, selection, choice, lang, noteName });
+    return reply ? sanitizeResult(reply.result) : null;
   }
 
   // Même sandbox/Worker jetable que `runAction` (pas d'`eval` en dehors), pour lire
@@ -208,35 +239,10 @@ const Plugins = (() => {
     };
   `;
 
-  // `isolated` (greffon pas encore installé) : Worker `data:`, d'origine opaque - sans accès à
-  // l'IndexedDB ni aux dossiers de la page.
-  function readMetadata(source, lang = 'en', { isolated = false } = {}) {
-    return new Promise(resolve => {
-      const url = isolated
-        ? 'data:text/javascript;charset=utf-8,' + encodeURIComponent(METADATA_WORKER_BODY)
-        : URL.createObjectURL(new Blob([METADATA_WORKER_BODY], { type: 'application/javascript' }));
-      const worker = new Worker(url);
-      let settled = false;
-      const finish = value => {
-        if (settled) return;
-        settled = true;
-        worker.terminate();
-        if (!isolated) URL.revokeObjectURL(url);
-        resolve(value);
-      };
-      const timeout = setTimeout(() => finish({ name: null, choices: [], description: null }), 5000);
-      worker.onmessage = e => {
-        clearTimeout(timeout);
-        const name = typeof e.data.name === 'string' ? e.data.name.trim() : '';
-        const description = typeof e.data.description === 'string' ? e.data.description.trim() : '';
-        finish({ name: name || null, choices: e.data.choices || [], description: description || null });
-      };
-      worker.onerror = () => {
-        clearTimeout(timeout);
-        finish({ name: null, choices: [], description: null });
-      };
-      worker.postMessage({ source, lang });
-    });
+  async function readMetadata(source, lang = 'en') {
+    const reply = await sandbox(METADATA_WORKER_BODY, { source, lang }) || {};
+    const clean = value => (typeof value === 'string' && value.trim()) || null;
+    return { name: clean(reply.name), choices: normalizeChoices(reply.choices, lang), description: clean(reply.description) };
   }
 
   /** Page complète d'un greffon `html` : le corps fourni par le greffon est enveloppé dans un
@@ -283,5 +289,5 @@ const Plugins = (() => {
     });
   }
 
-  return { freeNoteName, list, runAction, readMetadata, drawDisplay, htmlDocument, normalizeResult, normalizeChoices, stripCursorMarker };
+  return { freeNoteName, list, runAction, readMetadata, drawDisplay, htmlDocument, normalizeResult, sanitizeResult, normalizeChoices, stripCursorMarker };
 })();

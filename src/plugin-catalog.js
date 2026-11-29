@@ -30,7 +30,7 @@ const PluginCatalog = (() => {
     const scripts = scriptUrls(JSON.parse(await get(LIST_URL)));
     return Promise.all(scripts.map(async ({ fileName, url }) => {
       const source = await get(url);
-      const { name, description } = await Plugins.readMetadata(source, lang, { isolated: true });
+      const { name, description } = await Plugins.readMetadata(source, lang);
       return { fileName, source, name: name || fileName, description: description || '' };
     }));
   }

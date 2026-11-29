@@ -3002,3 +3002,11 @@ Vérifié en Chrome sans écran (CDP, dossier OPFS) : note dérivée, menu du d�
 - `plugin-catalog.js` : greffons du dépôt GitHub. Leur nom/description sont lus avant installation dans un Worker `data:` (origine opaque, pas d'IndexedDB) ; ce Worker garde l'accès réseau.
 
 Onglets : réglage `tabsEnabled` (`tabs_enabled`), clic droit sur un onglet pour fermer les autres (`#ed-tab-menu`).
+
+## Bac à sable des greffons (2026-11-29)
+
+Tout code de greffon (nom, choix, action) passe par `sandbox()` dans `plugins.js` : Worker créé par une
+iframe `sandbox="allow-scripts"` (origine opaque) sous CSP sans réseau. Avant, le Worker avait l'origine de
+l'appli : un greffon pouvait lire les dossiers des dépôts dans IndexedDB et supprimer des fichiers dès la
+lecture de son nom. Ne jamais évaluer de source de greffon ailleurs. Les réponses sont revalidées
+(`sanitizeResult`). `frame-src 'none'` dans `template.html` empêche une page de greffon de naviguer ailleurs.
