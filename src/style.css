@@ -723,8 +723,8 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
    un bloc réellement visible même fermé (round 19bis, bug découvert via le
    panneau de fichiers épinglé : body en `flex-row` en a fait un item de
    la ligne au lieu d'un bloc poussé hors écran par le flux normal). */
-#zklink-picker-dlg[open], #backlinks-dlg[open], #toc-dlg[open], #backup-restore-dlg[open], #tag-browser-dlg[open], #repo-color-dlg[open], #plugin-choice-dlg[open], #plugin-display-dlg[open], #plugin-html-dlg[open], #plugins-dlg[open] { width: min(420px, 92vw); max-height: 70vh; display: flex; flex-direction: column; }
-#zklink-picker-header, #backlinks-header, #toc-header, #backup-restore-header, #rename-note-header, #tag-browser-header, #repo-color-header, #plugin-choice-header, #plugin-display-header, #plugin-html-header, #plugins-header {
+#zklink-picker-dlg[open], #backlinks-dlg[open], #toc-dlg[open], #backup-restore-dlg[open], #tag-browser-dlg[open], #repo-color-dlg[open], #plugin-choice-dlg[open], #plugin-display-dlg[open], #plugin-html-dlg[open], #plugins-dlg[open], #plugin-online-dlg[open], #tag-picker-dlg[open] { width: min(420px, 92vw); max-height: 70vh; display: flex; flex-direction: column; }
+#zklink-picker-header, #backlinks-header, #toc-header, #backup-restore-header, #rename-note-header, #tag-browser-header, #repo-color-header, #plugin-choice-header, #plugin-display-header, #plugin-html-header, #plugins-header, #plugin-online-header, #tag-picker-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -732,7 +732,15 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
   background: var(--bg-bar);
   flex-shrink: 0;
 }
-#zklink-filter { margin: 8px 12px; }
+#zklink-filter, #tag-picker-filter { margin: 8px 12px; }
+#tag-picker-list .tag-browser-item { cursor: pointer; }
+#plugin-online-status { margin: 8px 12px; }
+#plugin-online-list .plugin-online-item { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.plugin-online-text { flex: 1; min-width: 0; }
+.plugin-online-desc { display: block; font-size: 0.85em; opacity: .75; }
+#plugins-online-btn, #plugin-online-back { margin: 8px 12px; flex-shrink: 0; }
+#plugins-online-btn[hidden] { display: none; }
+.menu-arrow { margin-left: auto; }
 #plugin-choice-list .plugins-item { padding: 10px 16px; cursor: pointer; }
 #plugin-choice-list .plugins-item:hover { background: var(--bg-bar); }
 /* Image d'un greffon : toujours noir sur blanc (lisible par un lecteur), indépendante du thème. */
@@ -742,7 +750,7 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
 #plugin-display-dlg.fullscreen #plugin-display-canvas { cursor: zoom-out; max-width: none; }
 #plugin-display-dlg.fullscreen #plugin-display-header, #plugin-display-dlg.fullscreen #plugin-display-caption { display: none; }
 #plugin-display-caption { margin: 0 12px 12px; text-align: center; overflow-wrap: anywhere; }
-#plugins-list, #zklink-list, #backlinks-list, #toc-list, #backup-restore-list, #tag-browser-list { overflow-y: auto; overscroll-behavior: contain; flex: 1; }
+#plugins-list, #zklink-list, #backlinks-list, #toc-list, #backup-restore-list, #tag-browser-list, #plugin-online-list, #tag-picker-list { overflow-y: auto; overscroll-behavior: contain; flex: 1; }
 
 #repo-color-swatches { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px; }
 .repo-color-swatch {

@@ -28,6 +28,7 @@ const FILES = [
   'ini.js',
   'highlight.js',
   'plugins.js',
+  'plugin-catalog.js',
 ];
 
 const combined = FILES.map(f => fs.readFileSync(path.join(SRC, f), 'utf-8')).join('\n\n')

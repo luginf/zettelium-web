@@ -53,6 +53,10 @@ const State = {
     language: 'system',
     // Au lancement : 'last_note' | 'last_repo' | 'home'.
     startupMode: 'last_note',
+    // 'txt2tags' ou 'markdown' : syntaxe écrite par le menu et interprétée à l'aperçu.
+    markupPreference: 'txt2tags',
+    // Titre de la note liée devant un lien Zettelkasten, dans l'aperçu.
+    previewLinkTitles: true,
 
     // Editor typography (phase 6, "sur le modèle de zettelium-android" —
     // SettingsScreen.kt's "Éditeur" section: font family/size, margins,
@@ -236,6 +240,8 @@ async function maybeRestoreDurableConfig(repo) {
     setThemeMode(State.settings.themeMode),
     setLanguage(State.settings.language),
     setStartupMode(State.settings.startupMode),
+    setMarkupPreference(State.settings.markupPreference),
+    setPreviewLinkTitles(State.settings.previewLinkTitles),
     setEditorFontFamily(State.settings.editorFontFamily),
     setEditorFontSize(State.settings.editorFontSize),
     setEditorMarginX(State.settings.editorMarginX),
@@ -302,6 +308,8 @@ async function loadState() {
   State.favorites = new Set(await Storage.getAllFavorites());
   State.settings.noteSortFavoritesFirst = (await Storage.getMeta('noteSortFavoritesFirst')) === true;
   State.settings.startupMode = (await Storage.getMeta('startupMode')) || 'last_note';
+  State.settings.markupPreference = (await Storage.getMeta('markupPreference')) || 'txt2tags';
+  State.settings.previewLinkTitles = (await Storage.getMeta('previewLinkTitles')) !== false;
   if (noteExtensions !== undefined) State.settings.noteExtensions = noteExtensions;
   if (filterDisabled !== undefined) State.settings.noteExtensionsFilterDisabled = filterDisabled;
   // .trim() on load (not just on write) — a leading/trailing space in a
@@ -526,6 +534,20 @@ async function setThemeMode(value) {
 async function setStartupMode(value) {
   State.settings.startupMode = value;
   await Storage.setMeta('startupMode', value);
+  scheduleDurableExport();
+}
+
+async function setMarkupPreference(value) {
+  State.settings.markupPreference = value;
+  await Storage.setMeta('markupPreference', value);
+  document.dispatchEvent(new Event('markup:change'));
+  scheduleDurableExport();
+}
+
+async function setPreviewLinkTitles(value) {
+  State.settings.previewLinkTitles = value;
+  await Storage.setMeta('previewLinkTitles', value);
+  document.dispatchEvent(new Event('markup:change'));
   scheduleDurableExport();
 }
 

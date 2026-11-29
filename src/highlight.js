@@ -28,14 +28,20 @@ const Highlight = (() => {
     Txt2TagsRegexes.fontItalic,
     Txt2TagsRegexes.fontUnderline,
     Txt2TagsRegexes.fontStrike,
-  ].map(re => new RegExp(re.source, 'g'));
+  ].map(re => new RegExp(re.source, re.flags + 'g'));
+  const MARKDOWN_MARKUP_REGEXES_G = [
+    Txt2TagsRegexes.fontBold,
+    Txt2TagsRegexes.markdownItalic,
+    Txt2TagsRegexes.fontUnderline,
+    Txt2TagsRegexes.markdownStrike,
+  ].map(re => new RegExp(re.source, re.flags + 'g'));
 
   // Heading level for a line — txt2tags `=`/`+` titles or markdown ATX, same
   // precedence as Txt2TagsParser.matchHeading.
-  function headingLevel(line) {
-    let m = Txt2TagsRegexes.title.exec(line);
+  function headingLevel(line, markdown) {
+    let m = !markdown && Txt2TagsRegexes.title.exec(line);
     if (m) return m[1].length;
-    m = Txt2TagsRegexes.numtitle.exec(line);
+    m = !markdown && Txt2TagsRegexes.numtitle.exec(line);
     if (m) return m[1].length;
     m = Txt2TagsRegexes.markdownHeading.exec(line);
     if (m) return m[1].length;
@@ -61,18 +67,18 @@ const Highlight = (() => {
     Txt2TagsRegexes.oneLineVerb, Txt2TagsRegexes.oneLineRaw, Txt2TagsRegexes.oneLineTagged,
   ];
 
-  function renderLine(line) {
+  function renderLine(line, markdown) {
     const esc = escapeHtml(line);
-    if (line.startsWith('%')) {
+    if (Txt2TagsRegexes.isCommentLine(line, markdown)) {
       return `<span class="hl-comment">${esc}</span>`;
     }
-    const level = headingLevel(line);
+    const level = headingLevel(line, markdown);
     if (level !== null) {
       const lvCls = level <= 4 ? ` hl-h${level}` : '';
       return `<span class="hl-heading${lvCls}">${esc}</span>`;
     }
     let result = esc;
-    for (const rx of MARKUP_REGEXES_G) {
+    for (const rx of markdown ? MARKDOWN_MARKUP_REGEXES_G : MARKUP_REGEXES_G) {
       rx.lastIndex = 0;
       result = result.replace(rx, m => `<span class="hl-markup">${escapeHtml(m)}</span>`);
     }
@@ -87,7 +93,7 @@ const Highlight = (() => {
   // into renderLine() — same technique as writhdeck-web/src/highlight.js,
   // walking tag/text tokens so matches are only wrapped inside text nodes,
   // never inside an existing <span class="hl-...">'s markup.
-  function highlight(text, searchTerm) {
+  function highlight(text, searchTerm, markdown = false) {
     let closeRegex = null; // non-null = currently inside a code block
     const out = text.split('\n').map(line => {
       let opaque = false;
@@ -103,7 +109,7 @@ const Highlight = (() => {
           opaque = true; // single-line form: opaque, but doesn't open a persisting block
         }
       }
-      const rendered = opaque ? `<span class="hl-code">${escapeHtml(line)}</span>` : renderLine(line);
+      const rendered = opaque ? `<span class="hl-code">${escapeHtml(line)}</span>` : renderLine(line, markdown);
       return `<span class="hl-line">${rendered}</span>`;
     });
     if (!searchTerm) return out.join('\n') + '\n';

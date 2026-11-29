@@ -1538,3 +1538,49 @@ test('template.html: every screen is a top-level element (balanced divs)', () =>
   assert.ok(Object.keys(screens).length >= 6);
   for (const [id, d] of Object.entries(screens)) assert.equal(d, 0, id);
 });
+
+test('markdown preference: only markdown marks are interpreted', () => {
+  const html = (src, markdown) => Txt2TagsRender.renderAstToHtml(Txt2TagsParser.parse(src, { markdown }), {});
+  assert.equal(html('a *b* ~~c~~ //d// --e--', true), '<p>a <i>b</i> <s>c</s> //d// --e--</p>');
+  assert.equal(html('a *b* //d//', false), '<p>a *b* <i>d</i></p>');
+  assert.equal(html('= T =', true), '<p>= T =</p>');
+  assert.ok(html('## T', true).startsWith('<h2'));
+  assert.deepEqual(Txt2TagsParser.parse('<!-- x -->', { markdown: true }).map(b => b.type), ['Comment']);
+  assert.deepEqual(Txt2TagsParser.parse('% x', { markdown: true }).map(b => b.type), ['Paragraph']);
+  assert.equal(Txt2TagsToc.build('= a =\n# b', true).length, 1);
+  assert.equal(Txt2TagsSummary.levelOneTitle('## x\n# Titre', true), 'Titre');
+  assert.equal(Txt2TagsSummary.levelOneTitle('= Titre =', true), null);
+  assert.ok(Highlight.highlight('<!-- x -->', '', true).includes('hl-comment'));
+  assert.ok(Highlight.highlight('a *b*', '', true).includes('hl-markup'));
+});
+
+test('markdown preference: formatting commands', () => {
+  const apply = (text, r) => text.slice(0, r.rangeStart) + r.replacement + text.slice(r.rangeEnd);
+  const F = EditorFormatting;
+  assert.equal(apply('= a =', F.toggleHeading('= a =', 0, 0, 2, true)), '## a');
+  assert.equal(apply('## a', F.toggleHeading('## a', 0, 0, 2, true)), 'a');
+  assert.equal(apply('## a', F.toggleHeading('## a', 0, 0, 1, false)), '= a =');
+  assert.equal(apply('**a**', F.toggleItalic('**a**', 2, 3, true)), '***a***');
+  assert.equal(apply('***a***', F.toggleItalic('***a***', 3, 4, true)), '**a**');
+  assert.equal(apply('a\nb', F.toggleComment('a\nb', 0, 3, true)), '<!-- a -->\n<!-- b -->');
+  assert.equal(apply('<!-- a -->', F.toggleComment('<!-- a -->', 0, 0, true)), 'a');
+});
+
+test('tag insertion and link titles', () => {
+  assert.equal(EditorFormatting.cleanTagName(' #deux mots! '), 'deux-mots');
+  assert.equal(EditorFormatting.cleanTagName('#!'), null);
+  assert.equal(EditorFormatting.tagInsertion('ab', 1, 1, 't'), ' #t ');
+  assert.equal(EditorFormatting.tagInsertion('(', 1, 1, 't'), '#t');
+  const ast = Txt2TagsParser.parse('[[jardin.md|id1]]');
+  const render = title => Txt2TagsRender.renderAstToHtml(ast, { linkTitle: () => title });
+  assert.ok(render('Mon <jardin>').startsWith('<p>Mon &lt;jardin&gt; - <span'));
+  assert.ok(render('Jardin').startsWith('<p><span'));
+});
+
+test('plugin catalog keeps only scripts of the plugins repository', () => {
+  const raw = 'https://raw.githubusercontent.com/luginf/zettelium-plugins/main/plugins/';
+  assert.deepEqual(PluginCatalog.scriptUrls([
+    { download_url: raw + 'a.js' }, { download_url: raw + 'b.txt' }, { download_url: null },
+    { download_url: 'https://example.com/c.js' },
+  ]).map(p => p.fileName), ['a.js']);
+});

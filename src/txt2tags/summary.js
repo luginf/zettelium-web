@@ -48,5 +48,11 @@ const Txt2TagsSummary = (() => {
     return fallback;
   }
 
-  return { plainText, extractTitle };
+  /** Premier titre de niveau 1 (`= titre =` ou `# titre`, selon le balisage), sinon `null`. */
+  function levelOneTitle(source, markdown) {
+    const heading = Txt2TagsParser.parse(source, { markdown }).find(b => b.type === 'Heading' && b.level === 1);
+    return (heading && plainText(heading.inlines).trim()) || null;
+  }
+
+  return { plainText, extractTitle, levelOneTitle };
 })();

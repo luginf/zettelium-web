@@ -16,21 +16,21 @@ const Txt2TagsToc = (() => {
   // applique aucun et produit toujours un bloc `Heading`, même vide — la
   // correspondance 1 pour 1 avec les entrées de TOC exige le même critère
   // des deux côtés (piège déjà rencontré et corrigé côté Android, round 16).
-  function matchHeadingEntry(line, offset) {
-    let m = Txt2TagsRegexes.title.exec(line);
+  function matchHeadingEntry(line, offset, markdown) {
+    let m = !markdown && Txt2TagsRegexes.title.exec(line);
     if (m) return { level: m[1].length, title: m[2].trim(), charOffset: offset };
-    m = Txt2TagsRegexes.numtitle.exec(line);
+    m = !markdown && Txt2TagsRegexes.numtitle.exec(line);
     if (m) return { level: m[1].length, title: m[2].trim(), charOffset: offset };
     m = Txt2TagsRegexes.markdownHeading.exec(line);
     if (m) return { level: m[1].length, title: m[2].trim(), charOffset: offset };
     return null;
   }
 
-  function build(source) {
+  function build(source, markdown = false) {
     const entries = [];
     let offset = 0;
     for (const line of source.split('\n')) {
-      const entry = matchHeadingEntry(line, offset);
+      const entry = matchHeadingEntry(line, offset, markdown);
       if (entry) entries.push(entry);
       offset += line.length + 1;
     }

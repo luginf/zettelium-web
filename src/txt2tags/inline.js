@@ -12,13 +12,14 @@
 // paramètre `exclude`) — sinon `**bold**` capturé par le `**` externe serait
 // aussitôt réinterprété comme un gras imbriqué.
 const Txt2TagsInline = (() => {
-  function parse(text, exclude = null) {
+  // `markdown` : `*italique*`/`~~barré~~` à la place de `//`, `--`, `""` et `''`.
+  function parse(text, exclude = null, markdown = false) {
     if (!text) return [];
     const result = [];
     let pos = 0;
     while (pos < text.length) {
       const remaining = text.slice(pos);
-      const candidate = findEarliest(remaining, exclude);
+      const candidate = findEarliest(remaining, exclude, markdown);
       if (!candidate) {
         result.push(Text(remaining));
         break;
@@ -32,7 +33,7 @@ const Txt2TagsInline = (() => {
     return coalesceText(result);
   }
 
-  function findEarliest(text, exclude) {
+  function findEarliest(text, exclude, markdown) {
     let best = null; // { start, end, inline }
     function consider(regex, m, build) {
       if (!m || regex === exclude) return;
@@ -45,7 +46,7 @@ const Txt2TagsInline = (() => {
     consider(Txt2TagsRegexes.zkLink, Txt2TagsRegexes.zkLink.exec(text), m =>
       ZkLink(m.groups.target ?? '', m.groups.zkId ?? ''));
     consider(Txt2TagsRegexes.linkmark, Txt2TagsRegexes.linkmark.exec(text), m =>
-      Link(parse(m.groups.label ?? ''), m.groups.link ?? ''));
+      Link(parse(m.groups.label ?? '', null, markdown), m.groups.link ?? ''));
     consider(Txt2TagsRegexes.img, Txt2TagsRegexes.img.exec(text), m =>
       Image(m.groups.path ?? ''));
     consider(Txt2TagsRegexes.markdownImg, Txt2TagsRegexes.markdownImg.exec(text), m =>
@@ -53,16 +54,19 @@ const Txt2TagsInline = (() => {
     consider(Txt2TagsRegexes.link, Txt2TagsRegexes.link.exec(text), m =>
       Link([Text(m[0])], m[0]));
     consider(Txt2TagsRegexes.fontMono, Txt2TagsRegexes.fontMono.exec(text), m => Mono(m[1]));
-    consider(Txt2TagsRegexes.raw, Txt2TagsRegexes.raw.exec(text), m => RawInline(m[1]));
-    consider(Txt2TagsRegexes.tagged, Txt2TagsRegexes.tagged.exec(text), m => TaggedInline(m[1]));
-    consider(Txt2TagsRegexes.fontBold, Txt2TagsRegexes.fontBold.exec(text), m =>
-      Bold(parse(m[1], Txt2TagsRegexes.fontBold)));
-    consider(Txt2TagsRegexes.fontItalic, Txt2TagsRegexes.fontItalic.exec(text), m =>
-      Italic(parse(m[1], Txt2TagsRegexes.fontItalic)));
-    consider(Txt2TagsRegexes.fontUnderline, Txt2TagsRegexes.fontUnderline.exec(text), m =>
-      Underline(parse(m[1], Txt2TagsRegexes.fontUnderline)));
-    consider(Txt2TagsRegexes.fontStrike, Txt2TagsRegexes.fontStrike.exec(text), m =>
-      Strike(parse(m[1], Txt2TagsRegexes.fontStrike)));
+    const nested = (build, regex) => m => build(parse(m[1], regex, markdown));
+    const font = (regex, build) => consider(regex, regex.exec(text), nested(build, regex));
+    font(Txt2TagsRegexes.fontBold, Bold);
+    font(Txt2TagsRegexes.fontUnderline, Underline);
+    if (markdown) {
+      font(Txt2TagsRegexes.markdownItalic, Italic);
+      font(Txt2TagsRegexes.markdownStrike, Strike);
+    } else {
+      consider(Txt2TagsRegexes.raw, Txt2TagsRegexes.raw.exec(text), m => RawInline(m[1]));
+      consider(Txt2TagsRegexes.tagged, Txt2TagsRegexes.tagged.exec(text), m => TaggedInline(m[1]));
+      font(Txt2TagsRegexes.fontItalic, Italic);
+      font(Txt2TagsRegexes.fontStrike, Strike);
+    }
 
     return best;
   }

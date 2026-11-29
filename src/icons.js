@@ -112,6 +112,14 @@ const Icons = (() => {
     '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>' +
     '<polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/>', size);
 
+  // "123" (tracé maison) : insérer un ID.
+  const digits = (size = 18) => strokeSvg(
+    '<path d="M3 9l2-2v10"/><path d="M9 8.5c.3-1 1-1.5 2-1.5s2 .7 2 2c0 2-4 4.5-4 8h4"/><path d="M16 7h5l-3 4c2 0 3 1.2 3 3s-1.2 3-2.8 3c-1 0-1.8-.4-2.2-1.2"/>', size);
+
+  // Feather "sliders" : sous-menu Maintenance.
+  const sliders = (size = 18) => strokeSvg(
+    '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>', size);
+
   // Feather "crosshair" — "Aller à l'ID Zettelkasten" (localiser/naviguer).
   const crosshair = (size = 18) => strokeSvg(
     '<circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/>' +
@@ -167,5 +175,5 @@ const Icons = (() => {
   const unlock = (size = 18) => strokeSvg(
     '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>', size);
 
-  return { link, save, eye, eyeOff, edit, hash, clock, restore, wrench, tag, sort, gear, toc, trash, folder, search, copy, filePlus, crosshair, list, checkSquare, star, globe, droplet, maximize, minimize, lock, unlock };
+  return { link, save, eye, eyeOff, edit, hash, clock, restore, wrench, tag, sort, gear, toc, trash, folder, search, copy, filePlus, crosshair, list, checkSquare, star, globe, droplet, maximize, minimize, lock, unlock, digits, sliders };
 })();

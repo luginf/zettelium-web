@@ -37,11 +37,16 @@ const Txt2TagsRender = (() => {
       case 'Link':
         return `<a href="${escapeHtml(inline.target)}" target="_blank" rel="noopener">${renderInlines(inline.label, opts)}</a>`;
       case 'ZkLink': {
+        // "Titre - lien" ; titre omis s'il répète le nom affiché.
+        let title = opts.linkTitle ? opts.linkTitle(inline.zkId) : null;
+        const target = inline.target.toLowerCase();
+        if (title && [target, target.replace(/\.[^.]*$/, '')].includes(title.toLowerCase())) title = null;
+        const prefix = title ? `${escapeHtml(title)} - ` : '';
         const resolved = opts.resolveZkLink ? opts.resolveZkLink(inline.zkId) : null;
         if (resolved) {
-          return `<a href="#" class="zk-link" data-zk-path="${escapeHtml(resolved.path)}" title="zkId: ${escapeHtml(inline.zkId)}">${escapeHtml(inline.target)}</a>`;
+          return prefix + `<a href="#" class="zk-link" data-zk-path="${escapeHtml(resolved.path)}" title="zkId: ${escapeHtml(inline.zkId)}">${escapeHtml(inline.target)}</a>`;
         }
-        return `<span class="zk-link" title="zkId: ${escapeHtml(inline.zkId)}">${escapeHtml(inline.target)}</span>`;
+        return prefix + `<span class="zk-link" title="zkId: ${escapeHtml(inline.zkId)}">${escapeHtml(inline.target)}</span>`;
       }
       case 'Image':
         // Résolution réelle via FSA = raffinement ultérieur (même

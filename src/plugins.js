@@ -187,7 +187,7 @@ const Plugins = (() => {
   const METADATA_WORKER_BODY = `
     var normalizeChoices = ${normalizeChoices.toString()};
     self.onmessage = function (e) {
-      var name = null, choices = [];
+      var name = null, choices = [], description = null;
       try {
         (0, eval)(e.data.source);
         if (typeof Plugin !== 'undefined') {
@@ -195,36 +195,45 @@ const Plugins = (() => {
           var n = normalizeChoices([{ id: 'n', label: Plugin.name }], e.data.lang)[0].label;
           if (Plugin.name != null) name = n;
           choices = normalizeChoices(Plugin.choices, e.data.lang);
+          if (Plugin.description != null) {
+            description = normalizeChoices([{ id: 'd', label: Plugin.description }], e.data.lang)[0].label;
+          }
         }
       } catch (err) {
         name = null;
         choices = [];
+        description = null;
       }
-      self.postMessage({ name: name, choices: choices });
+      self.postMessage({ name: name, choices: choices, description: description });
     };
   `;
 
-  function readMetadata(source, lang = 'en') {
+  // `isolated` (greffon pas encore installé) : Worker `data:`, d'origine opaque - sans accès à
+  // l'IndexedDB ni aux dossiers de la page.
+  function readMetadata(source, lang = 'en', { isolated = false } = {}) {
     return new Promise(resolve => {
-      const blobUrl = URL.createObjectURL(new Blob([METADATA_WORKER_BODY], { type: 'application/javascript' }));
-      const worker = new Worker(blobUrl);
+      const url = isolated
+        ? 'data:text/javascript;charset=utf-8,' + encodeURIComponent(METADATA_WORKER_BODY)
+        : URL.createObjectURL(new Blob([METADATA_WORKER_BODY], { type: 'application/javascript' }));
+      const worker = new Worker(url);
       let settled = false;
       const finish = value => {
         if (settled) return;
         settled = true;
         worker.terminate();
-        URL.revokeObjectURL(blobUrl);
+        if (!isolated) URL.revokeObjectURL(url);
         resolve(value);
       };
-      const timeout = setTimeout(() => finish({ name: null, choices: [] }), 5000);
+      const timeout = setTimeout(() => finish({ name: null, choices: [], description: null }), 5000);
       worker.onmessage = e => {
         clearTimeout(timeout);
         const name = typeof e.data.name === 'string' ? e.data.name.trim() : '';
-        finish({ name: name || null, choices: e.data.choices || [] });
+        const description = typeof e.data.description === 'string' ? e.data.description.trim() : '';
+        finish({ name: name || null, choices: e.data.choices || [], description: description || null });
       };
       worker.onerror = () => {
         clearTimeout(timeout);
-        finish({ name: null, choices: [] });
+        finish({ name: null, choices: [], description: null });
       };
       worker.postMessage({ source, lang });
     });

@@ -129,6 +129,16 @@
     <p class="hint" data-i18n="settings.globalPluginsRepoHelp"></p>
     </div>
     <div id="settings-editor-page" hidden>
+    <p class="settings-section-title" data-i18n="settings.sectionMarkup"></p>
+    <div class="settings-radio-group" id="settings-markup">
+      <label class="settings-radio-row"><input type="radio" name="settings-markup" value="txt2tags"> <span>txt2tags</span></label>
+      <label class="settings-radio-row"><input type="radio" name="settings-markup" value="markdown"> <span>Markdown</span></label>
+    </div>
+    <label class="settings-row settings-switch-row">
+      <span class="settings-row-info"><span data-i18n="settings.previewLinkTitlesLabel"></span></span>
+      <span class="switch"><input type="checkbox" id="settings-preview-link-titles"><span class="switch-track"></span></span>
+    </label>
+
     <p class="settings-section-title" data-i18n="settings.sectionEditor"></p>
     <label class="settings-row"><span data-i18n="settings.fontLabel"></span>
       <select id="settings-editor-font"></select>
@@ -361,21 +371,34 @@
         <div id="editor-menu-wrap">
           <button id="editor-menu-btn" data-i18n-title="editor.moreTooltip">⋮</button>
           <div id="editor-menu" hidden>
-            <button id="editor-menu-distraction-free" class="icon-label-btn"></button>
-            <button id="editor-menu-search" class="icon-label-btn"></button>
-            <button id="editor-menu-insert-id" class="icon-label-btn"></button>
-            <button id="editor-menu-insert-link" class="icon-label-btn"></button>
-            <button id="editor-menu-goto-id" class="icon-label-btn"></button>
-            <hr id="editor-menu-sep" style="margin:4px 0;border:0;border-top:1px solid currentColor;opacity:.25">
-            <button id="editor-menu-favorite" class="icon-label-btn"></button>
-            <button id="editor-menu-rename" class="icon-label-btn"></button>
-            <button id="editor-menu-plugins" class="icon-label-btn"></button>
-            <button id="editor-menu-encrypt" class="icon-label-btn"></button>
-            <button id="editor-menu-decrypt" class="icon-label-btn"></button>
-            <button id="editor-menu-backup-create" class="icon-label-btn"></button>
-            <button id="editor-menu-backup-restore" class="icon-label-btn"></button>
-            <button id="editor-menu-settings" class="icon-label-btn"></button>
-        <button id="editor-menu-help" class="icon-label-btn" data-help data-i18n="help.title"></button>
+            <div id="editor-menu-main">
+              <button id="editor-menu-distraction-free" class="icon-label-btn"></button>
+              <button id="editor-menu-search" class="icon-label-btn"></button>
+              <button id="editor-menu-zk" class="icon-label-btn"></button>
+              <hr style="margin:4px 0;border:0;border-top:1px solid currentColor;opacity:.25">
+              <button id="editor-menu-plugins" class="icon-label-btn"></button>
+              <button id="editor-menu-maintenance" class="icon-label-btn"></button>
+              <button id="editor-menu-settings" class="icon-label-btn"></button>
+              <button id="editor-menu-help" class="icon-label-btn" data-help data-i18n="help.title"></button>
+            </div>
+            <div id="editor-menu-zk-page" hidden>
+              <button id="editor-menu-zk-back" class="icon-label-btn"></button>
+              <hr style="margin:4px 0;border:0;border-top:1px solid currentColor;opacity:.25">
+              <button id="editor-menu-insert-id" class="icon-label-btn"></button>
+              <button id="editor-menu-insert-link" class="icon-label-btn"></button>
+              <button id="editor-menu-goto-id" class="icon-label-btn"></button>
+              <button id="editor-menu-insert-tag" class="icon-label-btn"></button>
+            </div>
+            <div id="editor-menu-maintenance-page" hidden>
+              <button id="editor-menu-maintenance-back" class="icon-label-btn"></button>
+              <hr style="margin:4px 0;border:0;border-top:1px solid currentColor;opacity:.25">
+              <button id="editor-menu-rename" class="icon-label-btn"></button>
+              <button id="editor-menu-backup-create" class="icon-label-btn"></button>
+              <button id="editor-menu-backup-restore" class="icon-label-btn"></button>
+              <button id="editor-menu-favorite" class="icon-label-btn"></button>
+              <button id="editor-menu-encrypt" class="icon-label-btn"></button>
+              <button id="editor-menu-decrypt" class="icon-label-btn"></button>
+            </div>
           </div>
         </div>
       </div>
@@ -544,6 +567,29 @@
   <p id="plugins-empty-hint" class="hint" data-i18n="editor.pluginsEmptyHint" hidden></p>
   <p id="plugins-all-disabled-hint" class="hint" data-i18n="editor.pluginsAllDisabled" hidden></p>
   <div id="plugins-list"></div>
+  <button id="plugins-online-btn" data-i18n="editor.pluginsSearchOnline" hidden></button>
+</dialog>
+
+<!-- Greffons publiés en ligne (plugin-catalog.js) -->
+<dialog id="plugin-online-dlg">
+  <div id="plugin-online-header">
+    <span data-i18n="editor.pluginsOnlineTitle"></span>
+    <button id="plugin-online-close" data-i18n-title="common.close">✕</button>
+  </div>
+  <p id="plugin-online-status" class="hint" hidden></p>
+  <div id="plugin-online-list"></div>
+  <button id="plugin-online-back" data-i18n="common.back"></button>
+</dialog>
+
+<!-- Insertion d'un #tag (existant, filtrable, ou nouveau) -->
+<dialog id="tag-picker-dlg">
+  <div id="tag-picker-header">
+    <span data-i18n="editor.insertTag"></span>
+    <button id="tag-picker-close" data-i18n-title="common.close">✕</button>
+  </div>
+  <input type="text" id="tag-picker-filter" data-i18n-placeholder="editor.tagFilterPlaceholder" autocomplete="off">
+  <p id="tag-picker-empty-hint" class="hint" data-i18n="editor.tagEmptyHint" hidden></p>
+  <div id="tag-picker-list"></div>
 </dialog>
 
 <!-- Choix demandé par un greffon qui déclare Plugin.choices (ex. QR code / Code 128), puis

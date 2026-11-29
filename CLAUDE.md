@@ -2993,3 +2993,10 @@ Interface en FR, EN, ES, DE (traductions ES/DE non relues par un natif). Chaîne
 6. Sélecteur d'extension des nouvelles notes (déplace l'extension en tête de liste).
 7. Thème unique (Android ; couleurs dynamiques prioritaires, choisir une palette les coupe ; le web l'avait déjà). 8. Réglages : sous-page "Éditeur et aperçu".
 Vérifié en Chrome sans écran (CDP, dossier OPFS) : note dérivée, menu du dépôt, sous-page des réglages, aide, démarrage. Corrigé au passage : template.html (écran des réglages non fermé par le découpage en sous-page, test d'équilibre des div ajouté), bouton de sous-page resté visible ([hidden]), puces de l'aide, menu ⋮ resté ouvert derrière l'aide. Les dialogues en haut à gauche sont d'origine (reset margin: 0).
+
+## 2026-11-29 : balisage préféré, sous-menus, tags, greffons en ligne
+
+- Report d'Android/desktop. Réglage `markupPreference` (`markup_preference` dans zettelium.ini) : en markdown, parseur, coloration, table des matières et menu du clic droit ignorent `=`, `+`, `//`, `--`, `%` ; l'index et l'aide restent en txt2tags.
+- Titre de niveau 1 devant les liens dans l'aperçu (`preview_link_titles`).
+- Menu "⋮" : trois pages (`showMenuPage`), sous-menus Zettelkasten et Maintenance.
+- `plugin-catalog.js` : greffons du dépôt GitHub. Leur nom/description sont lus avant installation dans un Worker `data:` (origine opaque, pas d'IndexedDB) ; ce Worker garde l'accès réseau.

@@ -63,36 +63,90 @@ const EditorFormatting = (() => {
     return { rangeStart: lineStart, rangeEnd: lineEnd, replacement: newBlock, cursorStart: lineStart, cursorEnd };
   }
 
+  /** Italique : `//x//`, ou `*x*` en markdown sans confondre avec le gras `**x**`. */
+  function toggleItalic(text, selStart, selEnd, markdown) {
+    if (!markdown) return wrapInline(text, selStart, selEnd, '//');
+    let start = Math.min(selStart, selEnd);
+    let end = Math.max(selStart, selEnd);
+    if (start === end) return wrapInline(text, start, end, '*');
+    while (start < end && text[start] === '*') start++;
+    while (end > start && text[end - 1] === '*') end--;
+    let outerStart = start;
+    while (outerStart > 0 && text[outerStart - 1] === '*') outerStart--;
+    let outerEnd = end;
+    while (outerEnd < text.length && text[outerEnd] === '*') outerEnd++;
+    const inner = text.slice(start, end);
+    // Nombre impair d'étoiles de chaque côté : l'italique est déjà là.
+    if (Math.min(start - outerStart, outerEnd - end) % 2 === 1) {
+      return { rangeStart: start - 1, rangeEnd: end + 1, replacement: inner, cursorStart: start - 1, cursorEnd: end - 1 };
+    }
+    return { rangeStart: start, rangeEnd: end, replacement: `*${inner}*`, cursorStart: start + 1, cursorEnd: end + 1 };
+  }
+
+  const HTML_COMMENT = /^<!-- ?(.*?) ?-->$/;
+
+  /** Commentaire : préfixe `% `, ou `<!-- ligne -->` en markdown. */
+  function toggleComment(text, selStart, selEnd, markdown) {
+    if (!markdown) return toggleLinePrefix(text, selStart, selEnd, '% ');
+    const start = Math.min(selStart, selEnd);
+    const end = Math.max(selStart, selEnd);
+    const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+    const lineEndSearch = text.indexOf('\n', end);
+    const lineEnd = lineEndSearch === -1 ? text.length : lineEndSearch;
+    const lines = text.slice(lineStart, lineEnd).split('\n');
+    const allCommented = lines.every(l => l.trim() === '' || HTML_COMMENT.test(l));
+    const replacement = lines.map(l => {
+      if (l.trim() === '') return l;
+      if (allCommented) return HTML_COMMENT.exec(l)[1];
+      return HTML_COMMENT.test(l) ? l : `<!-- ${l} -->`;
+    }).join('\n');
+    return { rangeStart: lineStart, rangeEnd: lineEnd, replacement, cursorStart: lineStart, cursorEnd: lineStart + replacement.length };
+  }
+
   /**
-   * Bascule la syntaxe de titre txt2tags (`= Titre =`, `== Titre ==`, ...) de
-   * niveau `level` (1-5) sur la ligne du curseur. Cliquer le même niveau que
-   * celui déjà présent le retire (bascule) ; cliquer un niveau différent
-   * convertit (remplace le marqueur) plutôt que d'empiler un second
-   * encadrement. Réutilise `Txt2TagsRegexes.title` (pas une regex ad hoc) —
-   * son `\1` impose que le marqueur de fermeture ait la même longueur que
-   * celui d'ouverture, ce qu'une regex `(=+)...=+` ne vérifie pas.
+   * Bascule le titre de niveau `level` (1-5) de la ligne du curseur : `== Titre ==`, ou
+   * `## Titre` si `markdown`. Même niveau dans la syntaxe préférée : retire ; tout autre
+   * titre (autre niveau ou autre syntaxe) est converti, jamais empilé.
    */
-  function toggleHeading(text, selStart, selEnd, level) {
-    const marker = '='.repeat(Math.min(5, Math.max(1, level)));
+  function toggleHeading(text, selStart, selEnd, level, markdown = false) {
+    const depth = Math.min(5, Math.max(1, level));
     const start = Math.min(selStart, selEnd);
     const lineStart = text.lastIndexOf('\n', start - 1) + 1;
     const lineEndSearch = text.indexOf('\n', lineStart);
     const lineEnd = lineEndSearch === -1 ? text.length : lineEndSearch;
     const line = text.slice(lineStart, lineEnd);
 
-    const match = Txt2TagsRegexes.title.exec(line);
+    // Les regex du parseur : un marqueur mal équilibré ("== foo =") n'est pas un titre.
+    const t2t = Txt2TagsRegexes.title.exec(line);
+    const md = Txt2TagsRegexes.markdownHeading.exec(line);
+    const current = markdown ? md : t2t;
+    const content = (t2t ? t2t[2] : md ? md[2] : line).trim();
     let newLine;
-    if (!match) {
-      newLine = `${marker} ${line.trim()} ${marker}`;
-    } else if (match[1] === marker) {
-      newLine = match[2].trim();
+    if (current && current[1].length === depth) {
+      newLine = content;
+    } else if (markdown) {
+      newLine = `${'#'.repeat(depth)} ${content}`;
     } else {
-      const label = match[3] || '';
-      const labelSuffix = label ? `[${label}]` : '';
-      newLine = `${marker} ${match[2].trim()} ${marker}${labelSuffix}`;
+      const marker = '='.repeat(depth);
+      const label = (t2t && t2t[3]) || '';
+      newLine = `${marker} ${content} ${marker}${label ? `[${label}]` : ''}`;
     }
     const cursor = lineStart + newLine.length;
     return { rangeStart: lineStart, rangeEnd: lineEnd, replacement: newLine, cursorStart: cursor, cursorEnd: cursor };
+  }
+
+  /** Saisie libre réduite à un nom de `#tag` valide (sans le `#`), `null` s'il n'en reste rien. */
+  function cleanTagName(input) {
+    return input.trim().replace(/^#+/, '').trim().replace(/\s+/g, '-').replace(/[^\p{L}0-9_-]/gu, '') || null;
+  }
+
+  /** `#name` à insérer à la place de `from`..`to`, avec les espaces qui le gardent reconnu comme tag. */
+  function tagInsertion(text, from, to, name) {
+    const before = text[from - 1];
+    const after = text[to];
+    const prefix = before !== undefined && !/[\s([{]/.test(before) ? ' ' : '';
+    const suffix = after !== undefined && /[\p{L}\p{N}_#-]/u.test(after) ? ' ' : '';
+    return `${prefix}#${name}${suffix}`;
   }
 
   // --- Gestion des listes (round 32/34 zettelium-android) -----------------
@@ -199,7 +253,7 @@ const EditorFormatting = (() => {
       line.slice(Math.min(indent.length, LIST_INDENT_UNIT.length)));
   }
 
-  return {
+  return { toggleItalic, toggleComment, cleanTagName, tagInsertion,
     wrapInline, toggleLinePrefix, toggleHeading,
     continueListOnNewline, indentListLines, dedentListLines,
   };

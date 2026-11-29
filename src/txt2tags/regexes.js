@@ -44,6 +44,9 @@ const Txt2TagsRegexes = (() => {
   const fontItalic = /\/\/([^\s](?:.*?[^\s])?\/*)\/\//;
   const fontUnderline = /__([^\s](?:.*?[^\s])?_*)__/;
   const fontStrike = /--([^\s](?:.*?[^\s])?-*)--/;
+  // Markdown (réglage "balisage préféré") : `*italique*` collé à aucun mot ni autre `*`, `~~barré~~`.
+  const markdownItalic = /(?<![\p{L}\p{N}_*\\])\*(?![\s*])([^*]*(?<![\s*]))\*(?![\p{L}\p{N}_*])/u;
+  const markdownStrike = /~~(?![\s~])((?:(?!~~).)*(?<![\s~]))~~/;
 
   // --- Listes -------------------------------------------------------------
   // `*` est un alias markdown de `-` pour les listes non ordonnées (demande
@@ -61,6 +64,10 @@ const Txt2TagsRegexes = (() => {
   const table = /^ *\|([|_/])? /;
   const blankLine = /^\s*$/;
   const comment = /^%/;
+  // Commentaire HTML (markdown) tenant sur une ligne.
+  const htmlCommentLine = /^\s*<!--(?:(?!-->).)*-->\s*$/;
+  /** Ligne de commentaire dans la syntaxe préférée. */
+  const isCommentLine = (line, markdown) => markdown ? htmlCommentLine.test(line) : line.startsWith('%');
 
   // Extension Zettelium (pas dans txt2tags d'origine) : titres markdown ATX,
   // en plus des titres txt2tags — voir CLAUDE.md, "Décisions structurantes".
@@ -133,6 +140,7 @@ const Txt2TagsRegexes = (() => {
     fontMono, raw, tagged, math, fontBold, fontItalic, fontUnderline, fontStrike,
     list, numlist, deflist, listClose,
     bar, table, blankLine, comment, markdownHeading,
+    markdownItalic, markdownStrike, htmlCommentLine, isCommentLine,
     title, numtitle,
     email, link, linkmark, img, markdownImg, zkLink,
   };

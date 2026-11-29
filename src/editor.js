@@ -421,9 +421,13 @@ const Editor = (() => {
     updateTitle();
   }
 
+  function isMarkdown() {
+    return State.settings.markupPreference === 'markdown';
+  }
+
   function rehighlight() {
     const searchVisible = !el('ed-search-bar').hidden;
-    pre().innerHTML = Highlight.highlight(ta().value, searchVisible ? _searchTerm : '');
+    pre().innerHTML = Highlight.highlight(ta().value, searchVisible ? _searchTerm : '', isMarkdown());
     syncOverlayMetrics();
     updateSelectionHighlight();
     updateCaretIndicator();
@@ -1069,10 +1073,15 @@ const Editor = (() => {
   // (`toggleChecklistItem`) sans repasser par `togglePreview` (qui bascule
   // aussi le mode édition/aperçu, non souhaité ici).
   function renderPreview() {
-    const ast = Txt2TagsParser.parse(ta().value, { keepBlankLines: true });
+    const markdown = isMarkdown();
+    const ast = Txt2TagsParser.parse(ta().value, { keepBlankLines: true, markdown });
     const resolveZkLink = _repo ? (zkId => Index.findByZkId(_repo.id, zkId)) : undefined;
     const checklistIndices = Txt2TagsChecklist.assignIndices(ast);
-    el('ed-preview').innerHTML = Txt2TagsRender.renderAstToHtml(ast, { resolveZkLink, checklistIndices });
+    const linkTitle = _repo && State.settings.previewLinkTitles ? zkId => {
+      const entry = Index.findByZkId(_repo.id, zkId);
+      return entry ? Txt2TagsSummary.levelOneTitle(entry.content, markdown) : null;
+    } : undefined;
+    el('ed-preview').innerHTML = Txt2TagsRender.renderAstToHtml(ast, { resolveZkLink, linkTitle, checklistIndices });
   }
 
   function togglePreview() {
@@ -1243,7 +1252,7 @@ const Editor = (() => {
 
   function formatHeading(level) {
     const input = ta();
-    applyFormattingResult(EditorFormatting.toggleHeading(input.value, input.selectionStart, input.selectionEnd, level));
+    applyFormattingResult(EditorFormatting.toggleHeading(input.value, input.selectionStart, input.selectionEnd, level, isMarkdown()));
   }
 
   function formatWrap(marker) {
@@ -1251,9 +1260,14 @@ const Editor = (() => {
     applyFormattingResult(EditorFormatting.wrapInline(input.value, input.selectionStart, input.selectionEnd, marker));
   }
 
+  function formatItalic() {
+    const input = ta();
+    applyFormattingResult(EditorFormatting.toggleItalic(input.value, input.selectionStart, input.selectionEnd, isMarkdown()));
+  }
+
   function formatComment() {
     const input = ta();
-    applyFormattingResult(EditorFormatting.toggleLinePrefix(input.value, input.selectionStart, input.selectionEnd, '% '));
+    applyFormattingResult(EditorFormatting.toggleComment(input.value, input.selectionStart, input.selectionEnd, isMarkdown()));
   }
 
   // "Liste"/"Case à cocher" (round 32 Android) — réutilisent tels quels
@@ -1336,7 +1350,15 @@ const Editor = (() => {
       `${Icons.star(18, fav)} ${I18n.t(fav ? 'browser.removeFavorite' : 'browser.addFavorite')}`;
   }
 
+  // Pages du menu "⋮" : 'main', 'zk' ou 'maintenance'.
+  function showMenuPage(page) {
+    el('editor-menu-main').hidden = page !== 'main';
+    el('editor-menu-zk-page').hidden = page !== 'zk';
+    el('editor-menu-maintenance-page').hidden = page !== 'maintenance';
+  }
+
   function openEditorMenu() {
+    showMenuPage('main');
     refreshFavoriteMenuItem();
     updateEditorMenuVisibility();
     el('editor-menu').hidden = false;
@@ -1356,9 +1378,7 @@ const Editor = (() => {
   // DropdownMenu) ; recherche alignée dessus par cohérence, pas d'équivalent
   // Android à porter (pas de recherche en note côté Android non plus).
   function updateEditorMenuVisibility() {
-    el('editor-menu-insert-id').hidden = _previewMode;
-    el('editor-menu-insert-link').hidden = _previewMode;
-    el('editor-menu-goto-id').hidden = _previewMode;
+    el('editor-menu-zk').hidden = _previewMode;
     // Chiffrer/déchiffrer : mutuellement exclusifs, indépendants du mode aperçu (comme
     // Android — ces deux actions restent visibles en aperçu, contrairement à
     // insert-id/insert-link/goto-id/search qui n'ont rien à faire dans un textarea caché).
@@ -1452,6 +1472,45 @@ const Editor = (() => {
     el('zklink-empty-hint').hidden = candidates.length > 0;
   }
 
+  // --- Insertion d'un tag ----------------------------------------------------
+  function openTagPicker() {
+    if (!_repo) return;
+    el('tag-picker-filter').value = '';
+    renderTagPicker('');
+    el('tag-picker-dlg').showModal();
+    el('tag-picker-filter').focus();
+  }
+
+  function renderTagPicker(query) {
+    const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const counts = new Map();
+    for (const entry of Index.entries(_repo.id)) {
+      for (const tag of entry.tags) counts.set(tag, (counts.get(tag) || 0) + 1);
+    }
+    const wanted = fold(query.trim().replace(/^#+/, ''));
+    const rows = [...counts]
+      .filter(([tag]) => fold(tag).includes(wanted))
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([tag, count]) => ({ tag, label: `#${tag} (${count})` }));
+    const typed = EditorFormatting.cleanTagName(query);
+    if (typed && !counts.has(typed)) rows.unshift({ tag: typed, label: I18n.t('editor.tagAdd', { tag: typed }) });
+
+    const list = el('tag-picker-list');
+    list.innerHTML = '';
+    for (const { tag, label } of rows) {
+      const item = document.createElement('div');
+      item.className = 'tag-browser-item';
+      item.textContent = label;
+      item.addEventListener('click', () => {
+        el('tag-picker-dlg').close();
+        const input = ta();
+        insertAtCursor(EditorFormatting.tagInsertion(input.value, input.selectionStart, input.selectionEnd, tag));
+      });
+      list.appendChild(item);
+    }
+    el('tag-picker-empty-hint').hidden = rows.length > 0;
+  }
+
   // --- Panneau de backlinks --------------------------------------------------
 
   function openBacklinks() {
@@ -1495,7 +1554,7 @@ const Editor = (() => {
   // qui doit se passer ensuite (fermer la modale, ou refermer le panneau
   // seulement si non épinglé). Retourne le nombre d'entrées.
   function renderTocList(container, onNavigate) {
-    const entries = Txt2TagsToc.build(ta().value);
+    const entries = Txt2TagsToc.build(ta().value, isMarkdown());
     container.innerHTML = '';
     entries.forEach((entry, index) => {
       const item = document.createElement('div');
@@ -1947,6 +2006,7 @@ const Editor = (() => {
     el('plugins-manage-btn').innerHTML = manage ? I18n.t('editor.pluginsManageDone') : Icons.gear();
     el('plugins-manage-btn').title = I18n.t('editor.pluginsManage');
     el('plugins-manage-btn').hidden = plugins.length === 0;
+    el('plugins-online-btn').hidden = !(manage || plugins.length === 0);
     el('plugins-empty-hint').hidden = plugins.length > 0;
     el('plugins-all-disabled-hint').hidden = !(plugins.length > 0 && visible.length === 0);
 
@@ -2028,13 +2088,79 @@ const Editor = (() => {
     el('plugins-dlg').showModal();
   }
 
+  // Greffons publiés en ligne. Installation dans le dépôt des greffons partagés s'il est
+  // désigné, sinon le dépôt courant ; un fichier existant n'est jamais remplacé.
+  async function openOnlinePlugins() {
+    el('plugins-dlg').close();
+    const repo = State.repositories.find(r => r.id === State.settings.globalPluginsRepositoryId) || _repo;
+    const list = el('plugin-online-list');
+    const status = el('plugin-online-status');
+    const say = key => {
+      status.hidden = !key;
+      status.textContent = key ? I18n.t(key) : '';
+    };
+    list.innerHTML = '';
+    say('editor.pluginsOnlineLoading');
+    el('plugin-online-dlg').showModal();
+
+    let remote, installed;
+    try {
+      remote = await PluginCatalog.fetchAll(I18n.effectiveLanguage());
+      installed = new Set((await collectPluginFiles()).map(p => p.name));
+    } catch (e) {
+      console.error(e);
+      say('editor.pluginsOnlineError');
+      return;
+    }
+    say(null);
+    list.innerHTML = '';
+    for (const plugin of remote) {
+      const item = document.createElement('div');
+      item.className = 'plugin-online-item';
+      const text = document.createElement('div');
+      text.className = 'plugin-online-text';
+      const name = document.createElement('span');
+      name.textContent = plugin.name;
+      const description = document.createElement('span');
+      description.className = 'plugin-online-desc';
+      description.textContent = plugin.description;
+      text.append(name, description);
+      const button = document.createElement('button');
+      const done = () => {
+        button.textContent = I18n.t('editor.pluginsOnlineInstalled');
+        button.disabled = true;
+      };
+      button.textContent = I18n.t('editor.pluginsOnlineInstall');
+      if (installed.has(plugin.fileName)) done();
+      button.addEventListener('click', async () => {
+        say(null);
+        try {
+          // La demande d'autorisation exige le geste utilisateur : en premier.
+          if (await FSA.requestPermission(repo.dirHandle) !== 'granted') throw new Error('permission');
+          await PluginCatalog.install(repo, plugin.fileName, plugin.source);
+          done();
+        } catch (e) {
+          console.error(e);
+          say('editor.pluginsOnlineInstallFailed');
+        }
+      });
+      item.append(text, button);
+      list.appendChild(item);
+    }
+  }
+
   // Libellés construits avec une icône — pas couverts par le sweep
   // `data-i18n` générique (statique) ; rappelés à l'init et sur
   // l'évènement `i18n:apply` (changement de langue en direct, voir i18n.js).
   function refreshI18nLabels() {
     el('editor-menu-distraction-free').innerHTML = `${Icons.maximize()} ${I18n.t('editor.distractionFree')}`;
     el('editor-menu-search').innerHTML = `${Icons.search()} ${I18n.t('editor.search')}`;
-    el('editor-menu-insert-id').innerHTML = `${Icons.hash()} ${I18n.t('editor.insertId')}`;
+    el('editor-menu-insert-id').innerHTML = `${Icons.digits()} ${I18n.t('editor.insertId')}`;
+    el('editor-menu-insert-tag').innerHTML = `${Icons.hash()} ${I18n.t('editor.insertTag')}`;
+    el('editor-menu-zk').innerHTML = `${Icons.hash()} ${I18n.t('settings.sectionZettelkasten')} <span class="menu-arrow">▸</span>`;
+    el('editor-menu-maintenance').innerHTML = `${Icons.sliders()} ${I18n.t('editor.maintenance')} <span class="menu-arrow">▸</span>`;
+    el('editor-menu-zk-back').innerHTML = `← ${I18n.t('settings.sectionZettelkasten')}`;
+    el('editor-menu-maintenance-back').innerHTML = `← ${I18n.t('editor.maintenance')}`;
     el('editor-menu-insert-link').innerHTML = `${Icons.link()} ${I18n.t('editor.insertLink')}`;
     el('editor-menu-goto-id').innerHTML = `${Icons.crosshair()} ${I18n.t('editor.goToId')}`;
     el('editor-menu-rename').innerHTML = `${Icons.edit()} ${I18n.t('common.rename')}`;
@@ -2091,6 +2217,30 @@ const Editor = (() => {
     el('ed-distraction-exit-btn').addEventListener('click', toggleDistractionFree);
 
     el('editor-menu-btn').addEventListener('click', toggleEditorMenu);
+    for (const [id, page] of [['editor-menu-zk', 'zk'], ['editor-menu-maintenance', 'maintenance'],
+      ['editor-menu-zk-back', 'main'], ['editor-menu-maintenance-back', 'main']]) {
+      el(id).addEventListener('click', () => showMenuPage(page));
+    }
+    el('editor-menu-insert-tag').addEventListener('click', runMenuAction(openTagPicker));
+    el('tag-picker-close').addEventListener('click', () => el('tag-picker-dlg').close());
+    el('tag-picker-filter').addEventListener('input', e => renderTagPicker(e.target.value));
+    el('tag-picker-filter').addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const first = el('tag-picker-list').firstElementChild;
+      if (first) first.click();
+    });
+    el('plugins-online-btn').addEventListener('click', openOnlinePlugins);
+    el('plugin-online-close').addEventListener('click', () => el('plugin-online-dlg').close());
+    el('plugin-online-back').addEventListener('click', () => {
+      el('plugin-online-dlg').close();
+      openPluginsDialog();
+    });
+    document.addEventListener('markup:change', () => {
+      if (!_file) return;
+      if (_previewMode) renderPreview();
+      else rehighlight();
+    });
     el('editor-menu-distraction-free').addEventListener('click', runMenuAction(toggleDistractionFree));
     el('editor-menu-search').addEventListener('click', runMenuAction(searchOpen));
     el('editor-menu-insert-id').addEventListener('click', runMenuAction(insertId));
@@ -2275,9 +2425,9 @@ const Editor = (() => {
     el('ed-ctx-h2').addEventListener('click', runContextMenuAction(() => formatHeading(2)));
     el('ed-ctx-h3').addEventListener('click', runContextMenuAction(() => formatHeading(3)));
     el('ed-ctx-bold').addEventListener('click', runContextMenuAction(() => formatWrap('**')));
-    el('ed-ctx-italic').addEventListener('click', runContextMenuAction(() => formatWrap('//')));
+    el('ed-ctx-italic').addEventListener('click', runContextMenuAction(formatItalic));
     el('ed-ctx-underline').addEventListener('click', runContextMenuAction(() => formatWrap('__')));
-    el('ed-ctx-strike').addEventListener('click', runContextMenuAction(() => formatWrap('--')));
+    el('ed-ctx-strike').addEventListener('click', runContextMenuAction(() => formatWrap(isMarkdown() ? '~~' : '--')));
     el('ed-ctx-comment').addEventListener('click', runContextMenuAction(formatComment));
     el('ed-ctx-list').addEventListener('click', runContextMenuAction(formatList));
     el('ed-ctx-checkbox').addEventListener('click', runContextMenuAction(formatChecklist));

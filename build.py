@@ -34,6 +34,7 @@ JS_ORDER = [
     'themes.js',
     'backup.js',
     'plugins.js',
+    'plugin-catalog.js',
     'repositories.js',
     'settings.js',
     'theme-editor.js',

@@ -15,8 +15,10 @@
 const Txt2TagsParser = (() => {
   // `keepBlankLines` : l'aperçu veut CHAQUE ligne vide (en `BlankLines`) ; sinon seules les lignes
   // vides au-delà de la première sont conservées (la première sépare déjà deux blocs).
-  function parse(source, { keepBlankLines = false } = {}) {
-    return new Session(keepBlankLines).parse(source);
+  // `markdown` : titres `#` et commentaires `<!-- -->` seulement, sans les `=`, `+`, `%` de
+  // txt2tags ; sinon txt2tags (titres `#` compris, extension Zettelium).
+  function parse(source, { keepBlankLines = false, markdown = false } = {}) {
+    return new Session(keepBlankLines, markdown).parse(source);
   }
 
   class OpenList {
@@ -36,7 +38,8 @@ const Txt2TagsParser = (() => {
   }
 
   class Session {
-    constructor(keepBlankLines = false) {
+    constructor(keepBlankLines = false, markdown = false) {
+      this.markdown = markdown;
       this.keepBlankLines = keepBlankLines;
       this.blankRun = 0;
       this.blocks = [];
@@ -61,7 +64,7 @@ const Txt2TagsParser = (() => {
           this.blankRun = 0;
         }
 
-        if (Txt2TagsRegexes.blockCommentOpen.test(line)) {
+        if (!this.markdown && Txt2TagsRegexes.blockCommentOpen.test(line)) {
           this.closeEverything();
           const { collected, next } = this.consumeBlock(lines, i, Txt2TagsRegexes.blockCommentClose);
           this.blocks.push(Comment(collected));
@@ -110,7 +113,7 @@ const Txt2TagsParser = (() => {
           i++; continue;
         }
 
-        if (line.startsWith('%')) {
+        if (Txt2TagsRegexes.isCommentLine(line, this.markdown)) {
           this.flushParagraph();
           this.closeAllLists();
           this.closeTable();
@@ -160,6 +163,10 @@ const Txt2TagsParser = (() => {
       return this.blocks;
     }
 
+    inline(text) {
+      return Txt2TagsInline.parse(text, null, this.markdown);
+    }
+
     closeEverything() {
       this.flushParagraph();
       this.closeAllLists();
@@ -171,7 +178,7 @@ const Txt2TagsParser = (() => {
       if (!this.paragraphLines.length) return;
       const text = this.paragraphLines.join(' ');
       this.paragraphLines = [];
-      this.blocks.push(Paragraph(Txt2TagsInline.parse(text)));
+      this.blocks.push(Paragraph(this.inline(text)));
     }
 
     flushComment() {
@@ -249,17 +256,17 @@ const Txt2TagsParser = (() => {
         this.listStack.push(new OpenList(indent, ordered, isDef));
       }
 
-      this.listStack[this.listStack.length - 1].items.push(new ItemBuilder(Txt2TagsInline.parse(content.trim())));
+      this.listStack[this.listStack.length - 1].items.push(new ItemBuilder(this.inline(content.trim())));
       return true;
     }
 
     matchHeading(line) {
-      let m = Txt2TagsRegexes.title.exec(line);
-      if (m) return Heading(m[1].length, Txt2TagsInline.parse(m[2].trim()), m[3] || null, true);
-      m = Txt2TagsRegexes.numtitle.exec(line);
-      if (m) return Heading(m[1].length, Txt2TagsInline.parse(m[2].trim()), m[3] || null, false);
+      let m = !this.markdown && Txt2TagsRegexes.title.exec(line);
+      if (m) return Heading(m[1].length, this.inline(m[2].trim()), m[3] || null, true);
+      m = !this.markdown && Txt2TagsRegexes.numtitle.exec(line);
+      if (m) return Heading(m[1].length, this.inline(m[2].trim()), m[3] || null, false);
       m = Txt2TagsRegexes.markdownHeading.exec(line);
-      if (m) return Heading(m[1].length, Txt2TagsInline.parse(m[2].trim()), null, true);
+      if (m) return Heading(m[1].length, this.inline(m[2].trim()), null, true);
       return null;
     }
 
@@ -272,7 +279,7 @@ const Txt2TagsParser = (() => {
       line = line.trim();
       if (line.endsWith('|')) line = line.slice(0, -1).trim();
       const cellTexts = line === '' ? [] : line.split(' | ');
-      const cells = cellTexts.map(t => TableCell(Txt2TagsInline.parse(t.trim())));
+      const cells = cellTexts.map(t => TableCell(this.inline(t.trim())));
       return TableRow(cells, isHeader);
     }
 
