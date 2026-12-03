@@ -1963,6 +1963,10 @@ const Editor = (() => {
   // dans les réglages (`State.settings.globalPluginsRepositoryId`, voir settings.js) — évite
   // de dupliquer un greffon dans chaque dépôt, même mécanisme qu'Android
   // (`EditorViewModel.loadPlugins`). Dépôt courant prioritaire en cas de nom identique.
+  // Boîte des greffons : celle de l'éditeur (dépôt courant + partagés) ou celle des réglages
+  // (un seul dépôt, gestion seule).
+  let _pluginCtx = null;
+
   async function collectPluginFiles() {
     const local = await Plugins.list(_repo);
     const globalId = State.settings.globalPluginsRepositoryId;
@@ -2112,7 +2116,9 @@ const Editor = (() => {
     el('plugins-title').textContent = I18n.t(manage ? 'editor.pluginsManageTitle' : 'editor.pluginsTitle');
     el('plugins-manage-btn').innerHTML = manage ? I18n.t('editor.pluginsManageDone') : Icons.gear();
     el('plugins-manage-btn').title = I18n.t('editor.pluginsManage');
-    el('plugins-manage-btn').hidden = plugins.length === 0;
+    el('plugins-manage-btn').hidden = plugins.length === 0 || _pluginCtx.manageOnly;
+    el('plugins-subtitle').hidden = !_pluginCtx.subtitle;
+    el('plugins-subtitle').textContent = _pluginCtx.subtitle || '';
     el('plugins-online-btn').hidden = !(manage || plugins.length === 0);
     el('plugins-empty-hint').hidden = plugins.length > 0;
     el('plugins-all-disabled-hint').hidden = !(plugins.length > 0 && visible.length === 0);
@@ -2167,6 +2173,24 @@ const Editor = (() => {
         box.addEventListener('click', e => e.stopPropagation());
         box.addEventListener('change', () => setPluginDisabled(plugin.name, !box.checked));
         item.appendChild(box);
+        const remove = document.createElement('button');
+        remove.className = 'icon-btn';
+        remove.innerHTML = Icons.trash();
+        remove.title = I18n.t('editor.pluginsRemove');
+        remove.addEventListener('click', async e => {
+          e.stopPropagation();
+          if (!confirm(I18n.t('editor.pluginsRemoveConfirm', { name: plugin.displayName, file: plugin.name }))) return;
+          try {
+            if (await FSA.requestPermission(plugin.dirHandle) !== 'granted') throw new Error('permission');
+            await plugin.dirHandle.removeEntry(plugin.name);
+            await forgetPlugin(plugin.name);
+          } catch (err) {
+            console.error(err);
+            alert(I18n.t('editor.pluginsRemoveFailed'));
+          }
+          await showPluginsDialog(true);
+        });
+        item.appendChild(remove);
         item.addEventListener('click', () => box.click());
       } else {
         item.addEventListener('click', () => runPlugin(plugin));
@@ -2177,7 +2201,21 @@ const Editor = (() => {
 
   async function openPluginsDialog() {
     if (!_repo) return;
-    const files = await collectPluginFiles();
+    const shared = State.repositories.find(r => r.id === State.settings.globalPluginsRepositoryId);
+    _pluginCtx = { collect: collectPluginFiles, installRepo: shared || _repo, manageOnly: false, subtitle: null };
+    await showPluginsDialog(false);
+  }
+
+  /** Réglages : greffons d'un seul dépôt, en mode gestion. À appeler pendant un geste (autorisation). */
+  async function openPluginsManager(repo) {
+    if (await FSA.requestPermission(repo.dirHandle) !== 'granted') return;
+    _pluginCtx = { collect: () => Plugins.list(repo), installRepo: repo, manageOnly: true,
+      subtitle: I18n.t('editor.pluginsRepository', { name: repo.name }) };
+    await showPluginsDialog(true);
+  }
+
+  async function showPluginsDialog(startManaging) {
+    const files = await _pluginCtx.collect();
     // `Plugin.name` et `Plugin.choices` (lus via `Plugins.readMetadata`, même sandbox Worker que
     // l'exécution) : le nom est affiché à la place du nom de fichier, repli sur celui-ci si
     // absent/invalide - même repli qu'Android (`PluginHost.readName`).
@@ -2186,20 +2224,20 @@ const Editor = (() => {
       const { name, choices } = await Plugins.readMetadata(source, I18n.effectiveLanguage());
       return { ...file, source, choices, displayName: name || file.name };
     }));
-    let manage = false;
+    let manage = startManaging || _pluginCtx.manageOnly;
     renderPluginsList(plugins, manage);
     el('plugins-manage-btn').onclick = () => {
       manage = !manage;
       renderPluginsList(plugins, manage);
     };
-    el('plugins-dlg').showModal();
+    if (!el('plugins-dlg').open) el('plugins-dlg').showModal();
   }
 
   // Greffons publiés en ligne. Installation dans le dépôt des greffons partagés s'il est
   // désigné, sinon le dépôt courant ; un fichier existant n'est jamais remplacé.
   async function openOnlinePlugins() {
     el('plugins-dlg').close();
-    const repo = State.repositories.find(r => r.id === State.settings.globalPluginsRepositoryId) || _repo;
+    const repo = _pluginCtx.installRepo;
     const list = el('plugin-online-list');
     const status = el('plugin-online-status');
     const say = key => {
@@ -2210,10 +2248,11 @@ const Editor = (() => {
     say('editor.pluginsOnlineLoading');
     el('plugin-online-dlg').showModal();
 
-    let remote, installed;
+    let remote;
+    const installed = new Map();   // nom de fichier -> { file, source }
     try {
       remote = await PluginCatalog.fetchAll(I18n.effectiveLanguage());
-      installed = new Set((await collectPluginFiles()).map(p => p.name));
+      for (const file of await _pluginCtx.collect()) installed.set(file.name, { file, source: await FSA.readFileText(file.fileHandle) });
     } catch (e) {
       console.error(e);
       say('editor.pluginsOnlineError');
@@ -2231,26 +2270,48 @@ const Editor = (() => {
       const description = document.createElement('span');
       description.className = 'plugin-online-desc';
       description.textContent = plugin.description;
-      text.append(name, description);
+      const file = document.createElement('span');
+      file.className = 'plugin-online-desc';
+      file.textContent = [plugin.fileName, PluginCatalog.version(plugin.source)].filter(Boolean).join('  ');
+      text.append(name, description, file);
       const button = document.createElement('button');
       const done = () => {
         button.textContent = I18n.t('editor.pluginsOnlineInstalled');
         button.disabled = true;
       };
-      button.textContent = I18n.t('editor.pluginsOnlineInstall');
-      if (installed.has(plugin.fileName)) done();
-      button.addEventListener('click', async () => {
-        say(null);
-        try {
-          // La demande d'autorisation exige le geste utilisateur : en premier.
-          if (await FSA.requestPermission(repo.dirHandle) !== 'granted') throw new Error('permission');
-          await PluginCatalog.install(repo, plugin.fileName, plugin.source);
-          done();
-        } catch (e) {
-          console.error(e);
-          say('editor.pluginsOnlineInstallFailed');
-        }
-      });
+      const local = installed.get(plugin.fileName);
+      if (!local) {
+        button.textContent = I18n.t('editor.pluginsOnlineInstall');
+        button.addEventListener('click', async () => {
+          say(null);
+          try {
+            // La demande d'autorisation exige le geste utilisateur : en premier.
+            if (await FSA.requestPermission(repo.dirHandle) !== 'granted') throw new Error('permission');
+            await PluginCatalog.install(repo, plugin.fileName, plugin.source);
+            done();
+          } catch (e) {
+            console.error(e);
+            say('editor.pluginsOnlineInstallFailed');
+          }
+        });
+      } else if (PluginCatalog.updateAvailable(local.source, plugin.source)) {
+        button.textContent = I18n.t('editor.pluginsOnlineUpdate');
+        button.addEventListener('click', async () => {
+          const v = PluginCatalog.version(plugin.source);
+          if (!confirm(I18n.t('editor.pluginsUpdateConfirm', { file: plugin.fileName, version: v ? ` (${v})` : '' }))) return;
+          say(null);
+          try {
+            if (await FSA.requestPermission(local.file.dirHandle) !== 'granted') throw new Error('permission');
+            await PluginCatalog.update(local.file.fileHandle, plugin.source);
+            done();
+          } catch (e) {
+            console.error(e);
+            say('editor.pluginsOnlineInstallFailed');
+          }
+        });
+      } else {
+        done();
+      }
       item.append(text, button);
       list.appendChild(item);
     }
@@ -2344,7 +2405,7 @@ const Editor = (() => {
     el('plugin-online-close').addEventListener('click', () => el('plugin-online-dlg').close());
     el('plugin-online-back').addEventListener('click', () => {
       el('plugin-online-dlg').close();
-      openPluginsDialog();
+      showPluginsDialog(true);
     });
     document.addEventListener('markup:change', () => {
       if (!_file) return;
@@ -2633,5 +2694,10 @@ const Editor = (() => {
     return _file ? _file.path : null;
   }
 
-  return { init, open, openOther, requestClose, currentPath, isDistractionFree, hideFileListSidebar, syncOverlayMetrics };
+  /** Insère au curseur de la note ouverte (pas en aperçu). */
+  function insertText(text) {
+    if (!_previewMode && currentPath()) insertAtCursor(text);
+  }
+
+  return { init, open, openOther, requestClose, currentPath, isDistractionFree, hideFileListSidebar, syncOverlayMetrics, insertText, openPluginsManager };
 })();

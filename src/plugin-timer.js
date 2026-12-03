@@ -76,7 +76,7 @@ const PluginTimer = (() => {
     const text = document.createElement('span');
     text.textContent = `${label}  ${format(pos.shownMs, pos.phase >= 0)}`;
     toggle.appendChild(text);
-    toggle.title = I18n.t(_since == null ? 'timer.resume' : 'timer.pause');
+    toggle.title = I18n.t(_since == null ? 'timer.resume' : 'timer.pause') + '\n' + I18n.t('timer.insert');
     toggle.disabled = pos.finished;
     document.getElementById('editor-timer-stop').title = I18n.t('timer.stop');
   }
@@ -107,10 +107,22 @@ const PluginTimer = (() => {
     render();
   }
 
-  function init() {
-    document.getElementById('editor-timer-toggle').addEventListener('click', toggle);
+  /** Temps affiché, tel quel. */
+  function shownTime() {
+    const pos = position(_spec, elapsed(Date.now()));
+    return format(pos.shownMs, pos.phase >= 0);
+  }
+
+  // Clic droit, ou appui long sur écran tactile (même événement).
+  function init(onInsert) {
+    const btn = document.getElementById('editor-timer-toggle');
+    btn.addEventListener('click', toggle);
+    document.getElementById('editor-timer').addEventListener('contextmenu', e => {
+      e.preventDefault();
+      if (_spec && e.target.id !== 'editor-timer-stop') onInsert(shownTime());
+    });
     document.getElementById('editor-timer-stop').addEventListener('click', stop);
   }
 
-  return { position, format, start, stop, toggle, init };
+  return { position, format, start, stop, toggle, init, shownTime };
 })();

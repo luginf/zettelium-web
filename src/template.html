@@ -153,6 +153,7 @@
       <select id="settings-global-plugins-repo"></select>
     </label>
     <p class="hint" data-i18n="settings.globalPluginsRepoHelp"></p>
+    <button id="settings-manage-plugins" class="settings-full-width-btn" data-i18n="editor.pluginsManage"></button>
     </div>
     <div id="settings-editor-page" hidden>
     <p class="settings-section-title" data-i18n="settings.sectionMarkup"></p>
@@ -351,7 +352,10 @@
     <span data-i18n="help.title"></span>
     <button id="help-close" data-i18n-title="common.close">✕</button>
   </div>
-  <div id="help-body"></div>
+  <div id="help-body">
+    <div id="help-hero"><img src="{{LOGO}}" alt=""><div>Zettelium</div></div>
+    <div id="help-text"></div>
+  </div>
   <p id="help-links">
     <a href="https://github.com/luginf/zettelium-web" target="_blank" rel="noopener" data-i18n="help.project"></a>
     <a href="https://github.com/luginf/zettelium-desktop" target="_blank" rel="noopener">Zettelium Desktop</a>
@@ -595,6 +599,7 @@
       <button id="plugins-close" data-i18n-title="common.close">✕</button>
     </span>
   </div>
+  <p id="plugins-subtitle" class="hint" hidden></p>
   <p id="plugins-empty-hint" class="hint" data-i18n="editor.pluginsEmptyHint" hidden></p>
   <p id="plugins-all-disabled-hint" class="hint" data-i18n="editor.pluginsAllDisabled" hidden></p>
   <div id="plugins-list"></div>

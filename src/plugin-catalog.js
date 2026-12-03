@@ -48,5 +48,24 @@ const PluginCatalog = (() => {
     return true;
   }
 
-  return { scriptUrls, fetchAll, install };
+  /** `version: "AAAA-MM-JJ"` du greffon, lu comme texte (sans exécuter le script). */
+  function version(source) {
+    const m = /\bversion\s*:\s*["'](\d{4}-\d{2}-\d{2})["']/.exec(source);
+    return m ? m[1] : null;
+  }
+
+  /** Mise à jour proposée si le fichier diffère, sauf si la date en ligne n'est pas plus récente (copie modifiée à la main). */
+  function updateAvailable(local, remote) {
+    if (local.replace(/\r\n/g, '\n') === remote.replace(/\r\n/g, '\n')) return false;
+    const rv = version(remote), lv = version(local);
+    return !rv || !lv || rv > lv;
+  }
+
+  async function update(fileHandle, source) {
+    const writable = await fileHandle.createWritable();
+    await writable.write(source);
+    await writable.close();
+  }
+
+  return { scriptUrls, fetchAll, install, version, updateAvailable, update };
 })();

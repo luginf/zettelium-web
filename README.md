@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="Zettelium" width="128"></p>
+
 # Zettelium
 
 A Zettelkasten note-taking app in [txt2tags](https://txt2tags.org/) syntax that runs as a single self-contained HTML file — no server, no install, no internet required. Open `zettelium.html` directly in a Chromium-based browser.

@@ -695,6 +695,13 @@ async function setPluginColor(fileName, hex) {
   await Storage.setMeta('pluginColors', colors);
 }
 
+// Greffon retiré : ses réglages aussi, une réinstallation repart à zéro.
+async function forgetPlugin(fileName) {
+  await setPluginDisabled(fileName, false);
+  await setPluginOrder(State.settings.pluginOrder.filter(n => n !== fileName));
+  await setPluginColor(fileName, null);
+}
+
 async function setSearchAccentSensitive(value) {
   State.settings.searchAccentSensitive = value;
   await Storage.setMeta('searchAccentSensitive', value);

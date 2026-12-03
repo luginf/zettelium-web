@@ -197,6 +197,7 @@ const Settings = (() => {
 
     populateGlobalPluginsRepoOptions();
     el('settings-global-plugins-repo').value = State.settings.globalPluginsRepositoryId || '';
+    el('settings-manage-plugins').hidden = State.repositories.length === 0;
   }
 
   // Aperçu en direct : l'ID que produirait le format de génération actuel,
@@ -387,6 +388,13 @@ const Settings = (() => {
 
     el('settings-global-plugins-repo').addEventListener('change', e => {
       setGlobalPluginsRepositoryId(e.target.value || null);
+    });
+    // Dépôt géré : greffons partagés, sinon dernier dépôt ouvert, sinon le premier.
+    el('settings-manage-plugins').addEventListener('click', async () => {
+      const lastRepo = await Storage.getMeta('lastRepo').catch(() => null);
+      const repo = State.repositories.find(r => r.id === State.settings.globalPluginsRepositoryId)
+        || State.repositories.find(r => r.id === lastRepo) || State.repositories[0];
+      if (repo) await Editor.openPluginsManager(repo);
     });
   }
 

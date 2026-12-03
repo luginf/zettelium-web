@@ -937,6 +937,9 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
 #help-dlg[open] { display: flex; flex-direction: column; }
 #help-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; }
 #help-body { flex: 1; overflow: auto; padding: 0 16px; }
+#help-hero { text-align: center; padding: 8px 0 12px; }
+#help-hero img { width: 112px; height: 112px; image-rendering: auto; }
+#help-hero div { font-size: 1.6em; color: var(--heading); margin-top: 4px; }
 #help-links { display: flex; gap: 16px; margin: 0; padding: 8px 16px; }
 #help-links a { color: var(--heading); }
 .browser-menu-check { display: flex; gap: 8px; align-items: center; padding: 8px 14px; white-space: nowrap; }

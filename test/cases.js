@@ -1636,3 +1636,15 @@ test('sanitizeResult keeps a timer coming back from the sandbox', () => {
   const r = Plugins.normalizeResult({ timer: { title: 'T', phases: [{ seconds: 5, label: 'x' }] } });
   assert.deepEqual(Plugins.sanitizeResult(r), r);
 });
+
+test('PluginCatalog.updateAvailable compares content, then dates', () => {
+  const src = (v, body = 'x') => `var Plugin = {\n${v ? `    version: "${v}",\n` : ''}    action: function () { return '${body}'; }\n};\n`;
+  assert.equal(PluginCatalog.version(src('2026-12-03')), '2026-12-03');
+  assert.equal(PluginCatalog.version('var Plugin = { version: "1.2" }'), null);
+  assert.equal(PluginCatalog.updateAvailable(src('2026-12-03'), src('2026-12-03')), false);
+  assert.equal(PluginCatalog.updateAvailable(src('2026-12-03').replace(/\n/g, '\r\n'), src('2026-12-03')), false);
+  assert.equal(PluginCatalog.updateAvailable(src('2026-11-28'), src('2026-12-03', 'y')), true);
+  assert.equal(PluginCatalog.updateAvailable(src('2026-12-03', 'edited'), src('2026-12-03')), false);
+  assert.equal(PluginCatalog.updateAvailable(src(null), src('2026-12-03')), true);
+  assert.equal(PluginCatalog.updateAvailable(src('2026-12-03'), src(null, 'y')), true);
+});

@@ -3032,3 +3032,9 @@ lecture de son nom. Ne jamais évaluer de source de greffon ailleurs. Les répon
   arriver en retard (le temps affiché reste juste).
 - Vérifié dans Brave headless : greffon réel dans le bac à sable, pastille, pause, fin, arrêt, mode sans distraction. 239 tests.
 
+
+- Logo (2026-12-03, suite) : favicon web et icône desktop (fenêtre, AppImage/deb, .ico) = `logo/zettelium_logo_alt.png` (Z dans un cercle, dehors transparent). Icône Android inchangée (logo normal, validée sur le téléphone). L'aide affiche le logo normal et « Zettelium » en tête (élément en tête de la liste qui défile) ; idem en tête des README (`docs/logo.png`).
+
+- Minuteur et greffons (2026-12-03, suite) : clic droit (web : aussi appui long ; Android : appui long) sur le minuteur = insère le temps affiché au curseur, sans pause. Réglages, "Gérer les greffons" : même boîte en mode gestion seule, pour le dépôt des greffons partagés, sinon le dernier dépôt ouvert, sinon le premier. Bouton corbeille (boîte de l'éditeur et des réglages) : confirmation, fichier effacé, réglages du greffon oubliés (désactivé, ordre, couleur). Toujours pas de mise à jour : un greffon installé n'est jamais remplacé.
+
+- Mise à jour des greffons (2026-12-03, suite) : la liste en ligne propose "Mettre à jour" quand le fichier publié diffère du fichier installé (confirmation, écrasement), sauf si les deux ont une date `version: "AAAA-MM-JJ"` et que celle en ligne n'est pas plus récente. Logique : `PluginVersion` (Android/desktop), `PluginCatalog.updateAvailable` (web). Voir zettelium-plugins/CLAUDE.md.

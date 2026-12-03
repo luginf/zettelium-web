@@ -122,7 +122,7 @@ const Plugins = (() => {
     const plugins = [];
     for await (const [name, handle] of pluginsDir.entries()) {
       if (handle.kind !== 'file' || !name.toLowerCase().endsWith('.js')) continue;
-      plugins.push({ name, fileHandle: handle });
+      plugins.push({ name, fileHandle: handle, dirHandle: pluginsDir });
     }
     plugins.sort((a, b) => a.name.localeCompare(b.name));
     return plugins;
