@@ -36,6 +36,7 @@ JS_ORDER = [
     'themes.js',
     'backup.js',
     'plugins.js',
+    'plugin-timer.js',
     'plugin-catalog.js',
     'repositories.js',
     'settings.js',
@@ -66,6 +67,9 @@ def minify_js(code):
     return result.stdout
 
 template = read('template.html')
+import base64
+with open(os.path.join(BASE, 'favicon.png'), 'rb') as f:
+    favicon = 'data:image/png;base64,' + base64.b64encode(f.read()).decode('ascii')
 style    = read('style.css')
 script   = '\n\n'.join(read(js) for js in JS_ORDER)
 
@@ -73,6 +77,7 @@ if '--debug' not in sys.argv:
     script = minify_js(script)
 
 result = (template
+    .replace('{{FAVICON}}', favicon)
     .replace('{{STYLE}}',  style)
     .replace('{{SCRIPT}}', script))
 sys.stdout.write(result)

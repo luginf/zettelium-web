@@ -175,5 +175,9 @@ const Icons = (() => {
   const unlock = (size = 18) => strokeSvg(
     '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>', size);
 
-  return { link, save, eye, eyeOff, edit, hash, clock, restore, wrench, tag, sort, gear, toc, trash, folder, search, copy, filePlus, crosshair, list, checkSquare, star, globe, droplet, maximize, minimize, lock, unlock, digits, sliders };
+  // Feather "pause" : minuteur de greffon en pause.
+  const pause = (size = 18) => strokeSvg(
+    '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>', size);
+
+  return { link, save, pause, eye, eyeOff, edit, hash, clock, restore, wrench, tag, sort, gear, toc, trash, folder, search, copy, filePlus, crosshair, list, checkSquare, star, globe, droplet, maximize, minimize, lock, unlock, digits, sliders };
 })();

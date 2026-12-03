@@ -118,6 +118,10 @@ Nothing is sent to any server.
 
 ## Related projects
 
-Part of the same Zettelkasten app family as `zettelium-android` (the original Android app this is ported from) and `zettelium-tcl` (a planned Tcl/Tk desktop port).
+Other versions of Zettelium, sharing the same plain-text notes:
+
+- [Zettelium for Android](https://github.com/luginf/zettelium-android) (the original app this is ported from)
+- [Zettelium Desktop](https://github.com/luginf/zettelium-desktop) (Linux, Windows)
+- [Zettelium Plugins](https://github.com/luginf/zettelium-plugins) (JavaScript plugins for all versions)
 
 **Related project:** [WrithDeck](https://github.com/luginf/writhdeck) is a separate distraction-free text editor — not a Zettelkasten app, but a parallel project built the same way (single self-contained HTML file, no server, no bundler) and fully compatible with Zettelium's plain-text/txt2tags notes, so the same files can be opened and edited in either app.

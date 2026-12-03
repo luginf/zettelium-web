@@ -39,6 +39,14 @@ const Plugins = (() => {
     if (!r || typeof r !== 'object') return null;
     if (typeof r.message === 'string') return { kind: 'message', text: r.message };
     if (['note', 'id', 'free'].includes(r.renameImages)) return { kind: 'renameImages', mode: r.renameImages };
+    const t = r.timer;
+    if (t && typeof t === 'object') {
+      const line = v => String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ');
+      const phases = (Array.isArray(t.phases) ? t.phases : [])
+        .map(p => ({ seconds: Math.min(Math.round(+(p && p.seconds) || 0), 360000), label: line(p && p.label) }))
+        .filter(p => p.seconds > 0).slice(0, 100);
+      return { kind: 'timer', title: line(t.title), phases, repeat: !!t.repeat && phases.length > 0 };
+    }
     const n = r.newNote;
     if (n && typeof n.name === 'string') {
       // Un nom, pas un chemin : la note reste dans le dossier courant.
@@ -191,6 +199,7 @@ const Plugins = (() => {
     if (r.kind === 'renameImages') return normalizeResult({ renameImages: r.mode });
     if (r.kind === 'text') return typeof r.text === 'string' ? { kind: 'text', text: r.text } : null;
     if (r.kind === 'message') return normalizeResult({ message: r.text });
+    if (r.kind === 'timer') return normalizeResult({ timer: { title: r.title, phases: r.phases, repeat: r.repeat } });
     if (r.kind === 'newNote') return normalizeResult({ newNote: { name: r.name, selectStart: r.selectStart } });
     if (r.kind === 'html') return normalizeResult({ display: { kind: 'html', title: r.title, html: r.html } });
     if (r.kind === 'display') {

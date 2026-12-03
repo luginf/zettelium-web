@@ -1606,3 +1606,33 @@ test('plugin replies are revalidated by the host', () => {
   assert.deepEqual(S({ kind: 'renameImages', mode: 'id', files: ['a.txt'] }), { kind: 'renameImages', mode: 'id' });
   assert.equal(S({ kind: 'renameImages', mode: '../x' }), null);
 });
+
+test('normalizeResult keeps a timer, drops empty phases', () => {
+  assert.deepEqual(
+    Plugins.normalizeResult({ timer: { title: 'P\nx', repeat: true, phases: [{ seconds: 60, label: 'w' }, { seconds: 0 }, null] } }),
+    { kind: 'timer', title: 'P x', phases: [{ seconds: 60, label: 'w' }], repeat: true });
+  assert.deepEqual(Plugins.normalizeResult({ timer: { title: 'C', repeat: true } }),
+    { kind: 'timer', title: 'C', phases: [], repeat: false });
+});
+
+test('PluginTimer.position cycles pomodoro phases and finishes a countdown', () => {
+  const pomo = { phases: [{ seconds: 60, label: 'w' }, { seconds: 10, label: 'p' }], repeat: true };
+  assert.deepEqual(PluginTimer.position(pomo, 60000), { phase: 1, step: 1, shownMs: 10000, finished: false });
+  assert.deepEqual(PluginTimer.position(pomo, 70500), { phase: 0, step: 2, shownMs: 59500, finished: false });
+  const once = { phases: [{ seconds: 30, label: 't' }], repeat: false };
+  assert.equal(PluginTimer.position(once, 29999).finished, false);
+  assert.equal(PluginTimer.position(once, 30000).finished, true);
+  assert.deepEqual(PluginTimer.position({ phases: [], repeat: false }, 65000), { phase: -1, step: 0, shownMs: 65000, finished: false });
+});
+
+test('PluginTimer.format rounds countdowns up', () => {
+  assert.equal(PluginTimer.format(1500000, true), '25:00');
+  assert.equal(PluginTimer.format(1, true), '0:01');
+  assert.equal(PluginTimer.format(999, false), '0:00');
+  assert.equal(PluginTimer.format(3723000, false), '1:02:03');
+});
+
+test('sanitizeResult keeps a timer coming back from the sandbox', () => {
+  const r = Plugins.normalizeResult({ timer: { title: 'T', phases: [{ seconds: 5, label: 'x' }] } });
+  assert.deepEqual(Plugins.sanitizeResult(r), r);
+});

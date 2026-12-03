@@ -3018,3 +3018,17 @@ iframe `sandbox="allow-scripts"` (origine opaque) sous CSP sans réseau. Avant, 
 l'appli : un greffon pouvait lire les dossiers des dépôts dans IndexedDB et supprimer des fichiers dès la
 lecture de son nom. Ne jamais évaluer de source de greffon ailleurs. Les réponses sont revalidées
 (`sanitizeResult`). `frame-src 'none'` dans `template.html` empêche une page de greffon de naviguer ailleurs.
+
+## Favicon et minuteur de greffon (2026-12-03)
+
+- Favicon : `src/favicon.png` (logo 64 px), inséré en `data:` par `build.py` (`{{FAVICON}}`).
+- Minuteur de greffon (`src/plugin-timer.js`, résultat `kind: 'timer'`, voir
+  `../zettelium-plugins/CLAUDE.md`) : pastille `#editor-timer` dans `#ed-header`, bip Web Audio (contexte
+  créé au lancement, pendant le geste). `sanitizeResult` doit connaître chaque nouveau type de résultat,
+  sinon le retour du bac à sable devient `null` (« Échec du greffon ») : oubli trouvé en test headless.
+- Mode sans distraction : la pastille est déplacée dans `#ed-main` (classe `floating`, à gauche du bouton
+  de sortie), puis remise dans `#ed-header` à la sortie (`applyDistractionFree`).
+- Onglet en arrière-plan : `setInterval` ralenti par le navigateur, le bip de changement de phase peut
+  arriver en retard (le temps affiché reste juste).
+- Vérifié dans Brave headless : greffon réel dans le bac à sable, pastille, pause, fin, arrêt, mode sans distraction. 239 tests.
+

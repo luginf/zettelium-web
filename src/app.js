@@ -149,6 +149,7 @@ async function init() {
   Tabs.init();
   Browser.init();
   Editor.init();
+  PluginTimer.init();
   await Repositories.restoreLastNote();
 
   // Réévalue le thème si l'OS change de mode clair/sombre pendant que l'app

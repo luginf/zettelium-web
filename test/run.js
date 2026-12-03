@@ -29,6 +29,7 @@ const FILES = [
   'ini.js',
   'highlight.js',
   'plugins.js',
+  'plugin-timer.js',
   'plugin-catalog.js',
 ];
 

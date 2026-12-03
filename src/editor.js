@@ -1128,6 +1128,11 @@ const Editor = (() => {
   function applyDistractionFree() {
     el('editor-note-view').classList.toggle('distraction-free', _distractionFree);
     el('ed-distraction-exit-btn').hidden = !_distractionFree;
+    // Le bandeau est masqué : le minuteur de greffon passe en haut de la zone de texte.
+    const timer = el('editor-timer');
+    if (_distractionFree) el('ed-main').appendChild(timer);
+    else el('ed-header').insertBefore(timer, el('ed-actions'));
+    timer.classList.toggle('floating', _distractionFree);
     // Recalcule --ed-margin-x/y : `applyEditorTypography()` (app.js) lit
     // `_distractionFree` via `isDistractionFree()` pour appliquer (ou
     // retirer) le facteur de grossissement round 25 — point d'entrée
@@ -2069,6 +2074,10 @@ const Editor = (() => {
     }
     if (result.kind === 'message') {
       alert(result.text);
+      return;
+    }
+    if (result.kind === 'timer') {
+      PluginTimer.start(result);
       return;
     }
     if (result.kind === 'display') {

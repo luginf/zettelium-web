@@ -477,6 +477,13 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
   text-overflow: ellipsis;
 }
 #ed-actions { display: flex; gap: 6px; align-items: center; }
+#editor-timer { display: inline-flex; align-items: center; border-radius: 6px; background: var(--bg-sel); color: var(--fg); white-space: nowrap; }
+#editor-timer[hidden] { display: none; }
+#editor-timer.floating { position: absolute; top: 8px; right: 48px; z-index: 5; }
+#editor-timer.flash { background: var(--heading); color: var(--bg); }
+#editor-timer button { background: none; border: none; color: inherit; padding: 3px 8px; display: inline-flex; align-items: center; gap: 6px; font: inherit; cursor: pointer; }
+#editor-timer button:disabled { cursor: default; color: inherit; opacity: 1; }
+#editor-timer-stop { padding-left: 2px !important; }
 
 .editor-badge {
   display: inline-block;
