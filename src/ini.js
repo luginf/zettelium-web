@@ -27,6 +27,8 @@ const INI = (() => {
     image_location:                  ['imageLocation', 'str'],
     image_naming:                    ['imageNaming', 'str'],
     image_max_kb:                    ['imageMaxKb', 'int'],
+    // Sans effet dans le web (textarea) : gardé pour ne pas effacer le réglage d'Android/desktop.
+    editor_image_preview:            ['editorImagePreview', 'bool'],
     markup_preference:               ['markupPreference', 'str'],
     preview_link_titles:             ['previewLinkTitles', 'bool'],
     editor_font_family:              ['editorFontFamily', 'str'],

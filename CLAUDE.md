@@ -3048,3 +3048,11 @@ lecture de son nom. Ne jamais évaluer de source de greffon ailleurs. Les répon
 - Desktop : `detectTapGestures` et non `clickable` sur l'image de l'aperçu (le focus pris au clic faisait défiler l'aperçu).
 - Image trop lourde : le dialogue affiche poids et dimensions, propose une limite en Ko (préremplie par le réglage) ou un grand côté en pixels (`Attachments.suggestedSide` : 1600 ou les trois quarts). `shrink(..., maxSide)` : un seul redimensionnement (`Attachments.fitSide`) et un seul encodage. Rien n'est mémorisé dans le .ini.
 - Vérifié : desktop sous xvfb (ouverture, molette, glisser, Échap), web par CDP (molette, glisser, double clic, pincement tactile, dialogue de taille). Android : compilé et testé, pas essayé sur téléphone.
+
+## Images dans l'éditeur (2026-12-05)
+
+- Réglage `editor_image_preview` (yes/no, non par défaut), à côté des réglages d'images : une ligne réduite à une image (`[chemin]`, `![alt](chemin)`, `Attachments.imageLines`, même règle que l'aperçu) affiche l'image dessous, au plus 240 dp de haut et la largeur du texte. Le texte n'est pas modifié. Un clic/appui ouvre le visionneur plein écran.
+- Desktop (`EditorImages.kt`) : `OffsetMapping.Identity` gardé. Le `\n` qui suit la ligne reçoit un `ParagraphStyle` à part ; un paragraphe d'un seul `\n` donne deux lignes vides dans Compose, chacune prend la moitié de la hauteur. Les images sont posées par-dessus le champ (`onTextLayout`). Flèches haut/bas : `Attachments.arrowNearImage` (sans cela, Haut restait bloqué sous l'image). Une ligne d'image en toute fin de note (sans `\n`) n'a pas d'aperçu. Un `ParagraphStyle` sur la ligne elle-même ajoutait des lignes vides parasites (écarté).
+- Android (`EditorImageSpan.kt`) : `LineHeightSpan` + `LineBackgroundSpan` sur la ligne, `\n` compris ; posé dans le même passage différé (300 ms) que la coloration ; bitmaps décodés à 1024 px une fois par chemin. Appui : `FlingEditText.imageTapListener`, l'appui est annulé pour l'EditText (ni curseur ni clavier).
+- Web : non fait. Le `<textarea>` a une hauteur de ligne unique et `#ed-highlight` doit rester aligné dessus ; la clé est seulement lue et réécrite dans `zettelium.ini` pour ne pas l'effacer.
+- Vérifié : desktop sous xvfb (image affichée, frappe au-dessus, flèches, clic sur le texte, clic sur l'image). Android : compilé et testé, pas essayé sur téléphone.

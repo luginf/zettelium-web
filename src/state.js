@@ -60,6 +60,7 @@ const State = {
     imageLocation: 'note',
     imageNaming: 'original',
     imageMaxKb: 0,
+    editorImagePreview: false,
     // 'txt2tags' ou 'markdown' : syntaxe écrite par le menu et interprétée à l'aperçu.
     markupPreference: 'txt2tags',
     // Titre de la note liée devant un lien Zettelkasten, dans l'aperçu.
@@ -248,7 +249,7 @@ async function maybeRestoreDurableConfig(repo) {
     setLanguage(State.settings.language),
     setStartupMode(State.settings.startupMode),
     setTabsEnabled(State.settings.tabsEnabled),
-    ...['listImages', 'imageLocation', 'imageNaming', 'imageMaxKb'].map(k => setImageSetting(k, State.settings[k])),
+    ...['listImages', 'imageLocation', 'imageNaming', 'imageMaxKb', 'editorImagePreview'].map(k => setImageSetting(k, State.settings[k])),
     setMarkupPreference(State.settings.markupPreference),
     setPreviewLinkTitles(State.settings.previewLinkTitles),
     setEditorFontFamily(State.settings.editorFontFamily),
@@ -322,6 +323,7 @@ async function loadState() {
   State.settings.imageLocation = (await Storage.getMeta('imageLocation')) || 'note';
   State.settings.imageNaming = (await Storage.getMeta('imageNaming')) || 'original';
   State.settings.imageMaxKb = (await Storage.getMeta('imageMaxKb')) || 0;
+  State.settings.editorImagePreview = (await Storage.getMeta('editorImagePreview')) === true;
   State.settings.markupPreference = (await Storage.getMeta('markupPreference')) || 'txt2tags';
   State.settings.previewLinkTitles = (await Storage.getMeta('previewLinkTitles')) !== false;
   if (noteExtensions !== undefined) State.settings.noteExtensions = noteExtensions;
