@@ -1153,6 +1153,11 @@ const Editor = (() => {
   // d'événement sur #ed-preview, posée une seule fois à l'init (le contenu
   // de #ed-preview est réécrit à chaque bascule aperçu/édition).
   function onPreviewClick(e) {
+    const image = e.target.closest('img.t2t-image');
+    if (image) {
+      fetch(image.src).then(r => r.blob()).then(blob => Images.zoomView(blob, Attachments.decode(image.alt).split('/').pop()));
+      return;
+    }
     const link = e.target.closest('.zk-link[data-zk-path]');
     if (!link || !_repo) return;
     e.preventDefault();
@@ -1230,10 +1235,11 @@ const Editor = (() => {
       let ext = Attachments.extensionOf(source.name).replace('jpeg', 'jpg');
       const maxKb = State.settings.imageMaxKb;
       if (maxKb > 0 && source.size > maxKb * 1024) {
-        const choice = await Images.askTooBig(Math.round(source.size / 1024), maxKb, ext !== 'gif');
+        const dims = ext === 'gif' ? null : await Images.dimensions(source);
+        const choice = await Images.askTooBig(Math.round(source.size / 1024), maxKb, ext !== 'gif', dims);
         if (!choice) return;
-        if (choice === 'resize') {
-          blob = await Images.shrink(source, ext === 'png', maxKb * 1024);
+        if (choice !== 'keep') {
+          blob = await Images.shrink(source, ext === 'png', choice.maxKb * 1024, choice.maxSide);
           if (!blob) throw new Error('resize');
           if (ext !== 'png') ext = 'jpg';
         }

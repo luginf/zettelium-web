@@ -104,10 +104,21 @@ const Attachments = (() => {
     return result;
   }
 
+  // Taille ramenée pour que le grand côté ne dépasse pas `maxSide` (proportions gardées).
+  function fitSide(width, height, maxSide) {
+    const longest = Math.max(width, height);
+    if (maxSide <= 0 || longest <= maxSide) return [width, height];
+    const ratio = maxSide / longest;
+    return [Math.max(1, Math.round(width * ratio)), Math.max(1, Math.round(height * ratio))];
+  }
+
+  // Grand côté proposé pour une image trop lourde : 1600 px au plus, sinon les trois quarts.
+  const suggestedSide = longest => Math.max(1, Math.min(1600, Math.floor(longest * 3 / 4)));
+
   const syntax = (path, markdown) => markdown ? `![](${path})` : `[${path}]`;
 
   return {
     MEDIA_DIR, isImageName, extensionOf, looksBinary, sanitize, freeName, indexedName, folderOf, nameOf,
-    planRenames, imageRefs, refAt, decode, resolve, relativePath, rewrite, syntax,
+    planRenames, imageRefs, refAt, decode, resolve, relativePath, rewrite, syntax, fitSide, suggestedSide,
   };
 })();

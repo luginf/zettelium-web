@@ -3041,3 +3041,10 @@ lecture de son nom. Ne jamais évaluer de source de greffon ailleurs. Les répon
 
 - Noms de fichiers (2026-12-03) : audit espaces/accents. Notes : RAS (config, recherche, liens, renommage, ID). Images : `\p{M}` ajouté aux motifs (chemin d'image, tag, nom généré) pour les accents décomposés NFD (fichiers venus d'un Mac) ; `Attachments.decode` décode `%20`/`%XX` dans `resolve` et au chargement, pour `![](photo%20été.png)`. Un espace brut reste impossible dans `[a b.png]` (lien txt2tags « a » vers « b.png ») et dans `![](a b.png)` ; il passe dans la forme CommonMark `![](<a b.png>)` (groupe `apath`, aussi reconnue par `Attachments.imageRefs` pour le renommage).
   Web : le motif d'image n'acceptait que les accents latins (\u00C0-\u024F), aligné sur \p{L}\p{M}\p{N} (flag u).
+
+## Images : zoom et taille choisie à l'import (2026-12-05)
+
+- Clic (appui sur Android) sur une image de l'aperçu, ou sur une image du navigateur : visionneur plein écran (`ZoomableImageDialog` / `Images.zoomView`). Molette (desktop, web), pincement (Android, web), glisser, double clic = 1x / 2,5x, Échap ou Retour ferme. Android décode à `ImageFiles.MAX_SIDE` (4096) pour le zoom, 2048 dans l'aperçu.
+- Desktop : `detectTapGestures` et non `clickable` sur l'image de l'aperçu (le focus pris au clic faisait défiler l'aperçu).
+- Image trop lourde : le dialogue affiche poids et dimensions, propose une limite en Ko (préremplie par le réglage) ou un grand côté en pixels (`Attachments.suggestedSide` : 1600 ou les trois quarts). `shrink(..., maxSide)` : un seul redimensionnement (`Attachments.fitSide`) et un seul encodage. Rien n'est mémorisé dans le .ini.
+- Vérifié : desktop sous xvfb (ouverture, molette, glisser, Échap), web par CDP (molette, glisser, double clic, pincement tactile, dialogue de taille). Android : compilé et testé, pas essayé sur téléphone.

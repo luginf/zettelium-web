@@ -1667,3 +1667,13 @@ test('Angle-bracket markdown image with spaces', () => {
     'voir ![photo](<media/note-1.png>) et [b.png]');
   assert.equal(Txt2TagsRegexes.markdownImg.exec('![](photo été.png)'), null);
 });
+
+test('Fit longest side and suggested side', () => {
+  assert.deepEqual(Attachments.fitSide(4000, 3000, 1600), [1600, 1200]);
+  assert.deepEqual(Attachments.fitSide(1800, 3200, 1600), [900, 1600]);
+  assert.deepEqual(Attachments.fitSide(800, 600, 1600), [800, 600]);
+  assert.deepEqual(Attachments.fitSide(800, 600, 0), [800, 600]);
+  assert.equal(Attachments.suggestedSide(4000), 1600);
+  assert.equal(Attachments.suggestedSide(800), 600);
+  assert.equal(Attachments.suggestedSide(1), 1);
+});

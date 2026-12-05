@@ -44,11 +44,21 @@ const Images = (() => {
     return Attachments.relativePath(noteFolder, folder, name);
   }
 
+  // Largeur et hauteur affichées (EXIF compris) ; `null` si illisible.
+  async function dimensions(blob) {
+    try {
+      const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });
+      const size = [bitmap.width, bitmap.height];
+      bitmap.close();
+      return size;
+    } catch (e) { return null; }
+  }
+
   // Version d'au plus `maxBytes` (JPEG, ou PNG), orientation EXIF appliquée ; `null` si impossible.
-  async function shrink(blob, png, maxBytes) {
+  // `maxSide` > 0 : grand côté ramené à `maxSide` pixels, un seul encodage, `maxBytes` ignoré.
+  async function shrink(blob, png, maxBytes, maxSide = 0) {
     const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });
-    let width = bitmap.width;
-    let height = bitmap.height;
+    let [width, height] = Attachments.fitSide(bitmap.width, bitmap.height, maxSide);
     for (let i = 0; i < 10; i++) {
       const canvas = document.createElement('canvas');
       canvas.width = width;
@@ -56,7 +66,7 @@ const Images = (() => {
       canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height);
       const out = await new Promise(done => canvas.toBlob(done, png ? 'image/png' : 'image/jpeg', 0.85));
       if (!out) return null;
-      if (out.size <= maxBytes) return out;
+      if (maxSide > 0 || out.size <= maxBytes) return out;
       const ratio = Math.min(Math.sqrt(maxBytes / out.size) * 0.95, 0.9);
       width = Math.max(1, Math.floor(width * ratio));
       height = Math.max(1, Math.floor(height * ratio));
@@ -158,14 +168,47 @@ const Images = (() => {
   };
   const actions = (...buttons) => node('div', { className: 'image-dlg-actions' }, buttons);
 
-  const askTooBig = (sizeKb, maxKb, canResize) => dialog(I18n.t('image.tooBigTitle'), (body, close) => {
-    body.append(
-      node('p', { textContent: I18n.t(canResize ? 'image.tooBig' : 'image.tooBigGif', { size: sizeKb, max: maxKb }) }),
-      actions(
-        button(I18n.t('common.cancel'), () => close(null)),
-        button(I18n.t('image.keep'), () => close('keep')),
-        ...(canResize ? [button(I18n.t('image.resize'), () => close('resize'))] : []),
-      ));
+  // Garder, ou réduire au choix sous N Ko ou à un grand côté en pixels (`dims` connues).
+  // Résout avec `null`, 'keep' ou `{ maxKb, maxSide }` (un seul des deux > 0).
+  const askTooBig = (sizeKb, maxKb, canResize, dims) => dialog(I18n.t('image.tooBigTitle'), (body, close) => {
+    body.append(node('p', { textContent: I18n.t(canResize ? 'image.tooBig' : 'image.tooBigGif', { size: sizeKb, max: maxKb }) }));
+    if (dims) body.append(node('p', { textContent: I18n.t('image.dimensions', { w: dims[0], h: dims[1] }) }));
+    const longest = dims ? Math.max(dims[0], dims[1]) : 0;
+    const limits = [];
+    let resize = null;
+    const update = () => {
+      const chosen = limits.find(l => l.radio.checked);
+      const value = parseInt(chosen.input.value, 10) || 0;
+      resize.disabled = !(value > 0 && value < (chosen.pixels ? longest : sizeKb));
+      return { value, pixels: chosen.pixels };
+    };
+    const limit = (pixels, label, value) => {
+      const radio = node('input', { type: 'radio', name: 'image-limit', checked: !pixels });
+      const input = node('input', { type: 'text', inputMode: 'numeric', value: String(value), size: 7 });
+      input.addEventListener('input', () => {
+        input.value = input.value.replace(/\D/g, '').slice(0, 6);
+        radio.checked = true;
+        update();
+      });
+      input.addEventListener('focus', () => { radio.checked = true; update(); });
+      radio.addEventListener('change', update);
+      limits.push({ radio, input, pixels });
+      return node('label', { className: 'image-limit' }, [radio, node('span', { textContent: I18n.t(label) }), input]);
+    };
+    if (canResize) {
+      body.append(limit(false, 'image.limitKb', maxKb));
+      if (longest > 0) body.append(limit(true, 'image.limitPx', Attachments.suggestedSide(longest)));
+      resize = button(I18n.t('image.resize'), () => {
+        const { value, pixels } = update();
+        close(pixels ? { maxKb: 0, maxSide: value } : { maxKb: value, maxSide: 0 });
+      });
+    }
+    body.append(actions(
+      button(I18n.t('common.cancel'), () => close(null)),
+      button(I18n.t('image.keep'), () => close('keep')),
+      ...(resize ? [resize] : []),
+    ));
+    if (resize) update();
   });
 
   // `plan(chemins, mode, nom, indexé)` -> Map ; résout avec la Map confirmée ou `null`.
@@ -220,13 +263,70 @@ const Images = (() => {
     body.append(input, actions(button(I18n.t('common.cancel'), () => close(null)), button(I18n.t('image.next'), next)));
   });
 
-  async function view(file) {
-    const url = URL.createObjectURL(file);
-    await dialog(file.name, (body, close) => {
-      body.append(node('img', { className: 't2t-image', src: url, alt: file.name }), actions(button('OK', () => close(null))));
+  // Plein écran : molette ou pincement = zoom, glisser = déplacer, double clic = 1x / 2,5x, Échap = fermer.
+  // `blob` : l'image a sa propre URL, indépendante de celles de l'aperçu.
+  function zoomView(blob, title) {
+    const url = URL.createObjectURL(blob);
+    const img = node('img', { src: url, alt: title, draggable: false });
+    const box = node('div', { className: 'zoom-box' }, [img]);
+    const close = node('button', { type: 'button', className: 'zoom-close', title: I18n.t('image.close'), textContent: '✕' });
+    const dlg = node('dialog', { className: 'zoom-dlg' }, [box, node('div', { className: 'zoom-bar' }, [node('span', { textContent: title }), close])]);
+    let scale = 1, x = 0, y = 0;
+    const apply = () => { img.style.transform = `translate(${x}px, ${y}px) scale(${scale})`; };
+    const clamp = () => {
+      const maxX = box.clientWidth * (scale - 1) / 2, maxY = box.clientHeight * (scale - 1) / 2;
+      x = Math.max(-maxX, Math.min(maxX, x));
+      y = Math.max(-maxY, Math.min(maxY, y));
+    };
+    // Le point (px, py) de la boîte reste sous le pointeur.
+    const zoom = (factor, px, py) => {
+      const next = Math.max(1, Math.min(8, scale * factor));
+      const f = next / scale;
+      const r = box.getBoundingClientRect();
+      const sx = px - r.left - r.width / 2, sy = py - r.top - r.height / 2;
+      x = sx * (1 - f) + x * f;
+      y = sy * (1 - f) + y * f;
+      scale = next;
+      clamp();
+      apply();
+    };
+    box.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.25 : 0.8, e.clientX, e.clientY); }, { passive: false });
+    box.addEventListener('dblclick', e => {
+      if (scale > 1) { scale = 1; x = 0; y = 0; apply(); } else zoom(2.5, e.clientX, e.clientY);
     });
-    URL.revokeObjectURL(url);
+    const pointers = new Map();
+    let last = null;   // { x, y, d } : centre et écart des pointeurs au dernier mouvement
+    const state = () => {
+      const p = [...pointers.values()];
+      const cx = p.reduce((s, q) => s + q.x, 0) / p.length, cy = p.reduce((s, q) => s + q.y, 0) / p.length;
+      return { x: cx, y: cy, d: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0 };
+    };
+    box.addEventListener('pointerdown', e => {
+      box.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      last = state();
+    });
+    box.addEventListener('pointermove', e => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const now = state();
+      if (last.d > 0 && now.d > 0) zoom(now.d / last.d, now.x, now.y);
+      x += now.x - last.x;
+      y += now.y - last.y;
+      clamp();
+      apply();
+      last = now;
+    });
+    const up = e => { pointers.delete(e.pointerId); last = pointers.size ? state() : null; };
+    box.addEventListener('pointerup', up);
+    box.addEventListener('pointercancel', up);
+    close.addEventListener('click', () => dlg.close());
+    dlg.addEventListener('close', () => { dlg.remove(); URL.revokeObjectURL(url); });
+    document.body.appendChild(dlg);
+    dlg.showModal();
   }
+
+  const view = file => zoomView(file, file.name);
 
   function pickFile() {
     return new Promise(resolve => {
@@ -237,5 +337,5 @@ const Images = (() => {
     });
   }
 
-  return { folderFiles, importImage, shrink, renameFiles, repairLinks, hydrate, askTooBig, askRename, view, pickFile };
+  return { folderFiles, importImage, dimensions, shrink, renameFiles, repairLinks, hydrate, askTooBig, askRename, view, zoomView, pickFile };
 })();
