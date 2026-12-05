@@ -1648,3 +1648,22 @@ test('PluginCatalog.updateAvailable compares content, then dates', () => {
   assert.equal(PluginCatalog.updateAvailable(src(null), src('2026-12-03')), true);
   assert.equal(PluginCatalog.updateAvailable(src('2026-12-03'), src(null, 'y')), true);
 });
+
+test('Image paths with decomposed accents, other scripts and %20', () => {
+  const nfd = 'été';
+  assert.deepEqual(Attachments.imageRefs(`[${nfd}.png]`).map(r => r.path), [`${nfd}.png`]);
+  assert.equal(Txt2TagsRegexes.img.exec(`[${nfd}.png]`).groups.path, `${nfd}.png`);
+  assert.equal(Txt2TagsRegexes.img.exec('[фото.png]').groups.path, 'фото.png');
+  assert.equal(Attachments.sanitize(`${nfd} 1`), `${nfd}-1`);
+  assert.equal(Attachments.resolve('', 'media/photo%20%C3%A9t%C3%A9.png'), 'media/photo été.png');
+  assert.equal(Attachments.resolve('', '100%.png'), '100%.png');
+});
+
+test('Angle-bracket markdown image with spaces', () => {
+  const text = 'voir ![photo](<media/photo été.png>) et [b.png]';
+  assert.equal(Txt2TagsRegexes.markdownImg.exec(text).groups.apath, 'media/photo été.png');
+  assert.deepEqual(Attachments.imageRefs(text).map(r => r.path), ['media/photo été.png', 'b.png']);
+  assert.equal(Attachments.rewrite(text, '', new Map([['media/photo été.png', 'note-1.png']])),
+    'voir ![photo](<media/note-1.png>) et [b.png]');
+  assert.equal(Txt2TagsRegexes.markdownImg.exec('![](photo été.png)'), null);
+});

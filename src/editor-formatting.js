@@ -137,7 +137,7 @@ const EditorFormatting = (() => {
 
   /** Saisie libre réduite à un nom de `#tag` valide (sans le `#`), `null` s'il n'en reste rien. */
   function cleanTagName(input) {
-    return input.trim().replace(/^#+/, '').trim().replace(/\s+/g, '-').replace(/[^\p{L}0-9_-]/gu, '') || null;
+    return input.trim().replace(/^#+/, '').trim().replace(/\s+/g, '-').replace(/[^\p{L}\p{M}0-9_-]/gu, '') || null;
   }
 
   /** `#name` à insérer à la place de `from`..`to`, avec les espaces qui le gardent reconnu comme tag. */

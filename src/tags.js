@@ -13,7 +13,7 @@
 // polyfill dans Node 10+/tout navigateur evergreen — équivalent direct du
 // Kotlin `\p{L}` (déjà Unicode-aware par défaut).
 const TagExtractor = (() => {
-  const TAG_REGEX = /(?<![\w#])#([\p{L}0-9_-]+)/gu;
+  const TAG_REGEX = /(?<![\w#])#([\p{L}\p{M}0-9_-]+)/gu;
 
   function extract(content) {
     const tags = new Set();

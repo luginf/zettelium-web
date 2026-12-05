@@ -9,7 +9,7 @@ const Attachments = (() => {
   const looksBinary = content => content.slice(0, 8000).includes('\u0000');
 
   const sanitize = base => base.trim()
-    .replace(/[^\p{L}\p{N}_.\-]+/gu, '-')
+    .replace(/[^\p{L}\p{M}\p{N}_.\-]+/gu, '-')
     .replace(/-{2,}/g, '-')
     .replace(/^[-.]+|[-.]+$/g, '') || 'image';
 
@@ -56,7 +56,7 @@ const Attachments = (() => {
   }
 
   // Cible d'un lien : après `[`, `(` ou un blanc, avant `]` ou `)`.
-  const TARGET = /(?<=[[(\s])[\p{L}\p{N}_,.+%$#@!?~/\-]+\.(?:png|jpe?g|jpe|jfif|gif)(?=[\])])/giu;
+  const TARGET = /(?<=[[(\s])[\p{L}\p{M}\p{N}_,.+%$#@!?~/\-]+\.(?:png|jpe?g|jpe|jfif|gif)(?=[\])])|(?<=\(<)[^<>\n]+\.(?:png|jpe?g|jpe|jfif|gif)(?=>\))/giu;
 
   function imageRefs(content) {
     return [...content.matchAll(TARGET)]
@@ -67,9 +67,15 @@ const Attachments = (() => {
   // Référence dont le lien touche la sélection [start, end].
   const refAt = (content, start, end) => imageRefs(content).find(r => start <= r.end && end >= r.start) || null;
 
+  /** `%20` et autres `%XX` d'un chemin (forme markdown d'un nom avec espace) ; tel quel si invalide. */
+  function decode(path) {
+    if (!path.includes('%')) return path;
+    try { return decodeURIComponent(path); } catch (_) { return path; }
+  }
+
   function resolve(noteFolder, path) {
     const out = path.startsWith('/') ? [] : noteFolder.split('/').filter(Boolean);
-    for (const segment of path.split('/')) {
+    for (const segment of decode(path).split('/')) {
       if (segment === '' || segment === '.') continue;
       if (segment === '..') {
         if (!out.length) return null;
@@ -102,6 +108,6 @@ const Attachments = (() => {
 
   return {
     MEDIA_DIR, isImageName, extensionOf, looksBinary, sanitize, freeName, indexedName, folderOf, nameOf,
-    planRenames, imageRefs, refAt, resolve, relativePath, rewrite, syntax,
+    planRenames, imageRefs, refAt, decode, resolve, relativePath, rewrite, syntax,
   };
 })();

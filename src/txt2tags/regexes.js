@@ -97,12 +97,13 @@ const Txt2TagsRegexes = (() => {
   const IMG_EXTENSIONS = String.raw`png|jpe?g|jpe|jfif|gif|eps|bmp|svg`;
 
   // [image.ext] — groupe nommé "path".
-  const PATT_IMG = String.raw`\[(?<path>[\w\u00C0-\u024F_,.+%$#@!?+~/-]+\.(?:${IMG_EXTENSIONS}))\]`;
+  const PATT_IMG = String.raw`\[(?<path>[\p{L}\p{M}\p{N}\w_,.+%$#@!?+~/-]+\.(?:${IMG_EXTENSIONS}))\]`;
 
   // Extension Zettelium (pas dans txt2tags d'origine) : image markdown `![alt](chemin)`, en
   // plus du `[chemin]` txt2tags natif — parité avec zettelium-android (round 55). Le texte
   // alternatif est ignoré : l'AST `Image` ne porte qu'un chemin, comme pour PATT_IMG.
-  const PATT_MARKDOWN_IMG = String.raw`!\[[^\]]*\]\((?<path>[\w\u00C0-\u024F_,.+%$#@!?+~/-]+\.(?:${IMG_EXTENSIONS}))\)`;
+  // `![](<nom avec espaces.png>)` : forme CommonMark.
+  const PATT_MARKDOWN_IMG = String.raw`!\[[^\]]*\]\((?:<(?<apath>[^<>\n]+\.(?:${IMG_EXTENSIONS}))>|(?<path>[\p{L}\p{M}\p{N}\w_,.+%$#@!?+~/-]+\.(?:${IMG_EXTENSIONS})))\)`;
 
   // nom[:mot_de_passe] @
   const urlLoginPatt = `([${URL_LOGIN}]+(:${URL_PASS})?@)?`;
@@ -125,8 +126,8 @@ const Txt2TagsRegexes = (() => {
   // (`[[img.png] url]`), cas rare non supporté ici (voir SKILLS.md).
   const linkmark = new RegExp(
     String.raw`\[(?<label>[^\]]+) (?<link>${retxtUrl}|${pattEmail}|${retxtUrlLocal})\]`, 'i');
-  const img = new RegExp(PATT_IMG, 'i');
-  const markdownImg = new RegExp(PATT_MARKDOWN_IMG, 'i');
+  const img = new RegExp(PATT_IMG, 'iu');
+  const markdownImg = new RegExp(PATT_MARKDOWN_IMG, 'iu');
 
   // [[ cible | zkId ]] — convention Zettelium (pas de la syntaxe txt2tags d'origine),
   // voir zettelkasten.js. Double crochets + `|`, jamais confondu avec `linkmark`
