@@ -115,10 +115,58 @@ const Attachments = (() => {
   // Grand côté proposé pour une image trop lourde : 1600 px au plus, sinon les trois quarts.
   const suggestedSide = longest => Math.max(1, Math.min(1600, Math.floor(longest * 3 / 4)));
 
+  const IMAGE_MENTION = /\.(?:png|jpe?g|jpe|jfif|gif)(?![\p{L}\p{N}])/giu;
+
+  /** Nom de fichier comparable : `%XX` décodés, NFC, minuscules. */
+  const normalizedName = name => decode(name).normalize('NFC').toLowerCase();
+
+  // Noms d'images cités dans `text`, liens reconnus ou non (voir `Attachments.mentionedImageNames`).
+  function mentionedImageNames(text) {
+    const names = new Set();
+    for (const m of text.matchAll(IMAGE_MENTION)) {
+      const lineStart = text.lastIndexOf('\n', m.index - 1) + 1;
+      let start = m.index;
+      while (start > lineStart && m.index - start < 300 && !'[]()<>|"\'\t'.includes(text[start - 1])) start--;
+      const base = text.slice(start, m.index + m[0].length).split('/').pop();
+      names.add(normalizedName(base));
+      for (let space = base.indexOf(' '); space >= 0; space = base.indexOf(' ', space + 1)) {
+        if (space + 1 < base.length) names.add(normalizedName(base.slice(space + 1)));
+      }
+    }
+    return names;
+  }
+
+  // Lignes réduites à une seule image : `start`/`end` (fin de ligne, `\n` exclu), chemin tel qu'écrit.
+  function imageLines(text) {
+    const result = [];
+    for (let start = 0; start <= text.length;) {
+      let end = text.indexOf('\n', start);
+      if (end < 0) end = text.length;
+      const line = text.slice(start, end).trim();
+      if (line.length > 6 && (line[0] === '[' || line[0] === '!')) {
+        const whole = re => { const m = re.exec(line); return m && m.index === 0 && m[0].length === line.length ? m : null; };
+        const m = whole(Txt2TagsRegexes.img) || whole(Txt2TagsRegexes.markdownImg);
+        const path = m && (m.groups.path ?? m.groups.apath);
+        if (path) result.push({ start, end, path });
+      }
+      start = end + 1;
+    }
+    return result;
+  }
+
+  // `text` sans les lignes réduites à l'image `repoPath` ; une citation dans une phrase reste.
+  function removeImageLines(text, noteFolder, repoPath) {
+    const lines = imageLines(text).filter(l => resolve(noteFolder, l.path) === repoPath);
+    let out = text;
+    for (const l of lines.reverse()) out = out.slice(0, l.start) + out.slice(l.end < out.length ? l.end + 1 : l.end);
+    return out;
+  }
+
   const syntax = (path, markdown) => markdown ? `![](${path})` : `[${path}]`;
 
   return {
     MEDIA_DIR, isImageName, extensionOf, looksBinary, sanitize, freeName, indexedName, folderOf, nameOf,
     planRenames, imageRefs, refAt, decode, resolve, relativePath, rewrite, syntax, fitSide, suggestedSide,
+    normalizedName, mentionedImageNames, imageLines, removeImageLines,
   };
 })();

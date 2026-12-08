@@ -1677,3 +1677,16 @@ test('Fit longest side and suggested side', () => {
   assert.equal(Attachments.suggestedSide(800), 600);
   assert.equal(Attachments.suggestedSide(1), 1);
 });
+
+test('attachments: mentioned names and removal of image lines', () => {
+  const A = Attachments;
+  const text = "voir [photo%20été.png] et ![x](<../media/Ma Photo.JPG>) et ![](a/b/c.gif)\nj'ai mis mon image vacances.jpeg ici\n[nfd.png]";
+  const names = A.mentionedImageNames(text);
+  for (const n of ['photo été.png', 'ma photo.jpg', 'photo.jpg', 'c.gif', 'vacances.jpeg', 'mon image vacances.jpeg']) assert.ok(names.has(n), n);
+  assert.ok(A.mentionedImageNames('[Photo été.png]').has(A.normalizedName('Photo%20e\u0301te\u0301.PNG')));
+  assert.ok(!A.mentionedImageNames('rien ici\nfichier.pngx').has('fichier.png'));
+  const t = 'a\n[x.png]\nvoir [x.png] ici\n![](<../media/y z.png>)\n[x.png]';
+  assert.equal(A.removeImageLines(t, 'n', 'n/x.png'), 'a\nvoir [x.png] ici\n![](<../media/y z.png>)\n');
+  assert.equal(A.removeImageLines(t, 'n', 'media/y z.png'), 'a\n[x.png]\nvoir [x.png] ici\n[x.png]');
+  assert.equal(A.removeImageLines(t, 'n', 'autre.png'), t);
+});

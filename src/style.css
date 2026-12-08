@@ -661,6 +661,13 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
   animation: ed-caret-blink 1s step-end infinite;
 }
 #ed-caret[hidden] { display: none; }
+#ed-image-hint {
+  position: absolute; left: var(--ed-margin-x, 16px); z-index: 3; cursor: zoom-in;
+  background: var(--bg); border: 1px solid var(--border, currentColor); border-radius: 6px; padding: 4px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.25);
+}
+#ed-image-hint[hidden] { display: none; }
+#ed-image-hint img { display: block; max-width: min(60vw, 420px); max-height: 200px; }
 @keyframes ed-caret-blink {
   0%, 50%  { opacity: 1; }
   50.01%, 100% { opacity: 0; }
@@ -972,3 +979,17 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
 .zoom-close { border: none; background: none; color: #fff; font-size: 20px; cursor: pointer; padding: 4px 10px; }
 img.t2t-image { max-width: 100%; }
 .file-item-image { cursor: pointer; }
+
+/* ─── Gestion des images ──────────────────────────────────────────────── */
+dialog.image-manager[open] { width: min(640px, 94vw); max-height: 80vh; overflow: auto; padding: 12px; }
+.image-manager-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.image-manager-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+.image-manager-tabs button.active { font-weight: bold; border-bottom: 2px solid currentColor; }
+.image-manager-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--bg-bar); }
+.image-manager-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 4px; background: var(--bg-bar); flex: none; }
+.image-manager-info { flex: 1; min-width: 0; }
+.image-manager-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.image-manager-small { font-size: 0.85em; opacity: 0.75; }
+.image-manager-warn { font-size: 0.85em; color: #c0392b; }
+.image-manager-ok { color: var(--accent, #2a7); }
+.image-manager-bar { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }

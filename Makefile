@@ -3,7 +3,7 @@ JS_SRCS := src/schemes.js src/icons.js src/i18n.js src/storage.js src/fsa.js \
            src/txt2tags/parser.js src/txt2tags/render.js src/txt2tags/summary.js \
            src/txt2tags/toc.js src/txt2tags/checklist.js \
            src/zettelkasten.js src/crypto.js src/editor-formatting.js src/math-eval.js src/tags.js src/ini.js \
-           src/state.js src/attachments.js src/images.js src/highlight.js src/index.js \
+           src/state.js src/attachments.js src/images.js src/image-manager.js src/highlight.js src/index.js \
            src/themes.js src/backup.js src/plugins.js src/plugin-timer.js src/plugin-catalog.js \
            src/repositories.js src/settings.js src/theme-editor.js \
            src/tabs.js src/browser.js src/editor.js src/app.js

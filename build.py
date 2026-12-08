@@ -31,6 +31,7 @@ JS_ORDER = [
     'state.js',
     'attachments.js',
     'images.js',
+    'image-manager.js',
     'highlight.js',
     'index.js',
     'themes.js',

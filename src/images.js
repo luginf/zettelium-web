@@ -337,5 +337,5 @@ const Images = (() => {
     });
   }
 
-  return { folderFiles, importImage, dimensions, shrink, renameFiles, repairLinks, hydrate, askTooBig, askRename, view, zoomView, pickFile };
+  return { fileAt, folderFiles, importImage, dimensions, shrink, renameFiles, repairLinks, hydrate, askTooBig, askRename, view, zoomView, pickFile };
 })();

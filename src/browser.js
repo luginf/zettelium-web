@@ -996,6 +996,7 @@ const Browser = (() => {
     el('note-actions-new').innerHTML = `${Icons.filePlus()} ${I18n.t('browser.newNoteTitle')}`;
     el('note-actions-delete').innerHTML = `${Icons.trash()} ${I18n.t('common.delete')}`;
     el('note-rename-confirm').innerHTML = `${Icons.save()} ${I18n.t('common.rename')}`;
+    el('browser-menu-images').textContent = '🖼 ' + I18n.t('imageManager.menuRepo');
     el('browser-menu-repo-options').innerHTML = `${Icons.edit()} ${I18n.t('browser.renameRepo')}`;
     el('repo-options-color').innerHTML = `${Icons.droplet()} ${I18n.t('repo.colorTooltip')}`;
     el('repo-options-remove').innerHTML = `${Icons.trash()} ${I18n.t('repo.removeTooltip')}`;
@@ -1071,6 +1072,10 @@ const Browser = (() => {
 
     el('browser-menu-btn').addEventListener('click', toggleBrowserMenu);
     el('browser-menu-repo-options').addEventListener('click', runBrowserMenuAction(openRepoOptions));
+    el('browser-menu-images').addEventListener('click', runBrowserMenuAction(() => {
+      const repo = activeRepository();
+      if (repo) ImageManager.open({ repo, notePath: null, getText: () => '', onNoteImageDeleted: () => {}, onChanged: () => rescan() });
+    }));
     el('browser-menu-settings').addEventListener('click', runBrowserMenuAction(() => Settings.open('browser-screen')));
     el('browser-menu-help').addEventListener('click', runBrowserMenuAction(() => {})); // ferme le menu (voir help.js)
     document.addEventListener('click', e => {

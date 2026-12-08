@@ -180,6 +180,7 @@ const Settings = (() => {
     syncRadioGroup('settings-startup', State.settings.startupMode);
     el('settings-tabs-enabled').checked = State.settings.tabsEnabled;
     el('settings-list-images').checked = State.settings.listImages;
+    el('settings-editor-image-preview').checked = State.settings.editorImagePreview;
     syncRadioGroup('settings-image-location', State.settings.imageLocation);
     syncRadioGroup('settings-image-naming', State.settings.imageNaming);
     el('settings-image-max-kb').value = State.settings.imageMaxKb;
@@ -324,6 +325,7 @@ const Settings = (() => {
     wireRadioGroup('settings-markup', value => setMarkupPreference(value));
     el('settings-tabs-enabled').addEventListener('change', e => setTabsEnabled(e.target.checked));
     el('settings-list-images').addEventListener('change', e => setImageSetting('listImages', e.target.checked));
+    el('settings-editor-image-preview').addEventListener('change', e => setImageSetting('editorImagePreview', e.target.checked));
     wireRadioGroup('settings-image-location', value => setImageSetting('imageLocation', value));
     wireRadioGroup('settings-image-naming', value => setImageSetting('imageNaming', value));
     el('settings-image-max-kb').addEventListener('change', e =>

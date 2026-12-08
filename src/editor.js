@@ -663,12 +663,45 @@ const Editor = (() => {
   // sélection non vide est déjà rendue par `updateSelectionHighlight`.
   let _lastCaretOffset = null; // évite de forcer un reflow (redémarrage du clignotement) quand seul le défilement a changé, pas la position — voir plus bas
 
+  // Aperçu flottant (réglage editorImagePreview) : la ligne du curseur est un lien d'image.
+  // Le textarea n'a qu'une hauteur de ligne par ligne de texte : l'image flotte sous la ligne.
+  let _hintToken = 0, _hintUrl = null, _hintPath = null;
+  function hideImageHint() {
+    _hintToken++;
+    el('ed-image-hint').hidden = true;
+    _hintPath = null;
+  }
+  async function updateImageHint(offset, bottom) {
+    const box = el('ed-image-hint');
+    if (!State.settings.editorImagePreview || !_repo || !_file || _previewMode) { hideImageHint(); return; }
+    const value = ta().value;
+    const start = value.lastIndexOf('\n', offset - 1) + 1;
+    let end = value.indexOf('\n', offset);
+    if (end < 0) end = value.length;
+    const ref = Attachments.imageRefs(value.slice(start, end))[0];
+    const path = ref && Attachments.resolve(Attachments.folderOf(_file.path), ref.path);
+    if (!path) { hideImageHint(); return; }
+    box.style.top = (bottom + 4) + 'px';
+    if (path === _hintPath && !box.hidden) return;
+    const token = ++_hintToken;
+    const file = await Images.fileAt(_repo.dirHandle, path).catch(() => null);
+    if (token !== _hintToken) return;
+    if (!file) { box.hidden = true; _hintPath = null; return; }
+    if (_hintUrl) URL.revokeObjectURL(_hintUrl);
+    _hintUrl = URL.createObjectURL(file);
+    box.firstElementChild.src = _hintUrl;
+    box.onmousedown = e => { e.preventDefault(); Images.zoomView(file, file.name); };
+    _hintPath = path;
+    box.hidden = false;
+  }
+
   function updateCaretIndicator() {
     const indicator = el('ed-caret');
     const input = ta();
     if (document.activeElement !== input || input.selectionStart !== input.selectionEnd) {
       indicator.hidden = true;
       _lastCaretOffset = null;
+      if (input.selectionStart !== input.selectionEnd) hideImageHint();
       return;
     }
     const offset = input.selectionStart;
@@ -699,6 +732,7 @@ const Editor = (() => {
       return;
     }
     const wrapRect = el('ed-wrap').getBoundingClientRect();
+    updateImageHint(offset, rect.top + rect.height - wrapRect.top);
     indicator.hidden = false;
     indicator.style.left = (rect.left - wrapRect.left) + 'px';
     indicator.style.top = (rect.top - wrapRect.top) + 'px';
@@ -2337,6 +2371,7 @@ const Editor = (() => {
     el('editor-menu-maintenance-back').innerHTML = `← ${I18n.t('editor.maintenance')}`;
     el('editor-menu-insert-link').innerHTML = `${Icons.link()} ${I18n.t('editor.insertLink')}`;
     el('editor-menu-goto-id').innerHTML = `${Icons.crosshair()} ${I18n.t('editor.goToId')}`;
+    el('editor-menu-images').textContent = '🖼 ' + I18n.t('imageManager.menuNote');
     el('editor-menu-rename').innerHTML = `${Icons.edit()} ${I18n.t('common.rename')}`;
     el('editor-menu-backup-create').innerHTML = `${Icons.clock()} ${I18n.t('editor.createBackup')}`;
     el('editor-menu-backup-restore').innerHTML = `${Icons.restore()} ${I18n.t('editor.restoreBackup')}`;
@@ -2427,6 +2462,24 @@ const Editor = (() => {
       if (_repo && _file) toggleFavorite(_repo.id, _file.path);
     }));
     el('editor-menu-rename').addEventListener('click', runMenuAction(openRenameDialog));
+    el('editor-menu-images').addEventListener('click', runMenuAction(() => {
+      if (!_repo || !_file) return;
+      const folder = Attachments.folderOf(_file.path);
+      ImageManager.open({
+        repo: _repo,
+        notePath: _file.path,
+        getText: () => ta().value,
+        onNoteImageDeleted: path => {
+          const input = ta();
+          const text = Attachments.removeImageLines(input.value, folder, path);
+          if (text === input.value) return;
+          const caret = Math.min(input.selectionStart, text.length);
+          applyFormattingResult({ rangeStart: 0, rangeEnd: input.value.length, replacement: text, cursorStart: caret, cursorEnd: caret });
+          if (_previewMode) renderPreview();
+        },
+        onChanged: () => Browser.rescan(),
+      });
+    }));
     el('editor-menu-backup-create').addEventListener('click', runMenuAction(createBackupNow));
     el('editor-menu-backup-restore').addEventListener('click', runMenuAction(openBackupRestore));
     el('editor-menu-plugins').addEventListener('click', runMenuAction(openPluginsDialog));
