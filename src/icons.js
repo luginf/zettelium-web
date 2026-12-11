@@ -87,6 +87,11 @@ const Icons = (() => {
     'S17,12.67,17,13.5S17.67,15,18.5,15z M18.5,20c0.83,0,1.5,-0.67,1.5,-1.5S19.33,17,18.5,17s-1.5,0.67,-1.5,1.5' +
     'S17.67,20,18.5,20z M18.5,10c0.83,0,1.5,-0.67,1.5,-1.5S19.33,7,18.5,7S17,7.67,17,8.5S17.67,10,18.5,10z"/></svg>';
 
+  // Épingle ; pleine quand la table est épinglée.
+  const pin = (size = 18, filled = false) => strokeSvg(
+    `<path d="M9 4h6l-1 6 4 4H6l4-4z" fill="${filled ? 'currentColor' : 'none'}"/>` +
+    '<line x1="12" y1="14" x2="12" y2="21"/>', size);
+
   // Feather "trash-2" — supprimer une note (Android : Icons.Filled.Delete).
   const trash = (size = 18) => strokeSvg(
     '<polyline points="3 6 5 6 21 6"/>' +
@@ -119,6 +124,11 @@ const Icons = (() => {
   // Feather "sliders" : sous-menu Maintenance.
   const sliders = (size = 18) => strokeSvg(
     '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>', size);
+
+  // Feather "share-2" (trois noeuds relies) - "Graphe des liens".
+  const graph = (size = 18) => strokeSvg(
+    '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>' +
+    '<line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>', size);
 
   // Feather "crosshair" — "Aller à l'ID Zettelkasten" (localiser/naviguer).
   const crosshair = (size = 18) => strokeSvg(
@@ -179,5 +189,5 @@ const Icons = (() => {
   const pause = (size = 18) => strokeSvg(
     '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>', size);
 
-  return { link, save, pause, eye, eyeOff, edit, hash, clock, restore, wrench, tag, sort, gear, toc, trash, folder, search, copy, filePlus, crosshair, list, checkSquare, star, globe, droplet, maximize, minimize, lock, unlock, digits, sliders };
+  return { link, save, pause, eye, eyeOff, edit, hash, clock, restore, wrench, tag, sort, gear, toc, pin, trash, folder, search, copy, filePlus, crosshair, graph, list, checkSquare, star, globe, droplet, maximize, minimize, lock, unlock, digits, sliders };
 })();

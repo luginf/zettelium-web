@@ -21,6 +21,7 @@ const FILES = [
   'txt2tags/toc.js',
   'txt2tags/checklist.js',
   'zettelkasten.js',
+  'graph.js',
   'attachments.js',
   'crypto.js',
   'editor-formatting.js',

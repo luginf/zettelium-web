@@ -225,7 +225,8 @@ const Editor = (() => {
     // Si le panneau TOC latéral était déjà affiché (note précédente dans la
     // même session éditeur), le rafraîchir pour la note nouvellement
     // ouverte plutôt que de laisser des titres périmés visibles.
-    if (!el('toc-panel').hidden) openTocSidebar();
+    if (State.settings.tocSidebarMode && !_tocHidden) openTocSidebar();
+    else hideTocSidebar();
 
     // Restaure la position du curseur sauvegardée, sinon retombe sur la fin
     // du contenu (comportement historique conservé, même repli qu'Android :
@@ -441,6 +442,7 @@ const Editor = (() => {
     syncOverlayMetrics();
     updateSelectionHighlight();
     updateCaretIndicator();
+    scheduleTocRefresh();
   }
 
   // Trouve le (nœud texte, offset local) du pre #ed-highlight correspondant
@@ -696,6 +698,7 @@ const Editor = (() => {
   }
 
   function updateCaretIndicator() {
+    updateTocCurrent();
     const indicator = el('ed-caret');
     const input = ta();
     if (document.activeElement !== input || input.selectionStart !== input.selectionEnd) {
@@ -1149,6 +1152,7 @@ const Editor = (() => {
       rehighlight();
     }
     updateEditorMenuVisibility();
+    updateTocCurrent();
   }
 
   // Mode sans distraction (round 24, demande explicite) — masque uniquement
@@ -1649,6 +1653,20 @@ const Editor = (() => {
     el('tag-picker-empty-hint').hidden = rows.length > 0;
   }
 
+  // --- Graphe local des liens -------------------------------------------------
+
+  function openGraph() {
+    if (!_repo || !_file) return;
+    GraphView.open({
+      repo: _repo,
+      centerPath: _file.path,
+      onOpenNote: path => {
+        const entry = Index.findByPath(_repo.id, path);
+        if (entry) openOther({ path: entry.path, name: entry.name, fileHandle: entry.fileHandle, lastModified: entry.lastModified }, { tabMode: 'replace' });
+      },
+    });
+  }
+
   // --- Panneau de backlinks --------------------------------------------------
 
   function openBacklinks() {
@@ -1693,6 +1711,7 @@ const Editor = (() => {
   // seulement si non épinglé). Retourne le nombre d'entrées.
   function renderTocList(container, onNavigate) {
     const entries = Txt2TagsToc.build(ta().value, isMarkdown());
+    const scroll = container.scrollTop;
     container.innerHTML = '';
     entries.forEach((entry, index) => {
       const item = document.createElement('div');
@@ -1702,6 +1721,8 @@ const Editor = (() => {
       item.addEventListener('click', () => onNavigate(entry, index));
       container.appendChild(item);
     });
+    container.scrollTop = scroll;
+    if (container.id === 'toc-panel-list') _tocEntries = entries;
     return entries.length;
   }
 
@@ -1721,9 +1742,35 @@ const Editor = (() => {
   // facilement en cliquant sur l'icône"), le bouton "✕"/la ré-bascule de
   // l'icône TOC de la barre d'outils suffisent à le fermer.
 
+  // Masqué par le "✕" ou l'icône TOC : le reste d'une note à l'autre.
+  let _tocHidden = false;
+  let _tocTimer = 0;
+  let _tocEntries = [];
+  let _tocCurrent = -1;
+
   function toggleTocSidebar() {
-    if (el('toc-panel').hidden) openTocSidebar();
-    else hideTocSidebar();
+    _tocHidden = !el('toc-panel').hidden;
+    if (_tocHidden) hideTocSidebar();
+    else openTocSidebar();
+  }
+
+  // Épingle : même réglage que "Table des matières en panneau latéral".
+  async function setTocPinned(pinned) {
+    _tocHidden = false;
+    if (pinned) {
+      el('toc-dlg').close();
+      openTocSidebar();
+    } else {
+      hideTocSidebar();
+    }
+    await setTocSidebarMode(pinned);
+  }
+
+  // Les offsets des titres changent avec le texte.
+  function scheduleTocRefresh() {
+    if (el('toc-panel').hidden) return;
+    clearTimeout(_tocTimer);
+    _tocTimer = setTimeout(() => { if (!el('toc-panel').hidden) openTocSidebar(); }, 300);
   }
 
   function openTocSidebar() {
@@ -1731,11 +1778,44 @@ const Editor = (() => {
       navigateToToc(entry, index);
     });
     el('toc-panel-empty-hint').hidden = count > 0;
+    const shown = el('toc-panel').hidden;
     el('toc-panel').hidden = false;
+    if (shown) tocWidthChanged();
+    updateTocCurrent();
   }
 
   function hideTocSidebar() {
+    const shown = !el('toc-panel').hidden;
     el('toc-panel').hidden = true;
+    if (shown) tocWidthChanged();
+  }
+
+  // La largeur de l'éditeur change : recaler le calque et le curseur dessiné.
+  function tocWidthChanged() {
+    if (el('editor-screen').hidden || _previewMode) return;
+    syncOverlayMetrics();
+    updateSelectionHighlight();
+    updateCaretIndicator();
+  }
+
+  // Surligne le titre de la section en cours (curseur, ou haut de l'aperçu).
+  function updateTocCurrent() {
+    if (el('toc-panel').hidden) return;
+    let current = -1;
+    if (_previewMode) {
+      const limit = el('ed-preview').getBoundingClientRect().top + 40;
+      el('ed-preview').querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((h, i) => {
+        if (h.getBoundingClientRect().top <= limit) current = i;
+      });
+    } else {
+      const caret = ta().selectionStart;
+      _tocEntries.forEach((entry, i) => { if (entry.charOffset <= caret) current = i; });
+    }
+    const moved = current !== _tocCurrent;
+    _tocCurrent = current;
+    const items = el('toc-panel-list').children;
+    for (let i = 0; i < items.length; i++) items[i].classList.toggle('current', i === current);
+    if (moved && items[current]) items[current].scrollIntoView({ block: 'nearest' });
   }
 
   // Masque la liste de fichiers épinglée (round 32, "x" tout à droite de la
@@ -2363,6 +2443,7 @@ const Editor = (() => {
   function refreshI18nLabels() {
     el('editor-menu-distraction-free').innerHTML = `${Icons.maximize()} ${I18n.t('editor.distractionFree')}`;
     el('editor-menu-search').innerHTML = `${Icons.search()} ${I18n.t('editor.search')}`;
+    el('editor-menu-graph').innerHTML = `${Icons.graph()} ${I18n.t('editor.graph')}`;
     el('editor-menu-insert-id').innerHTML = `${Icons.digits()} ${I18n.t('editor.insertId')}`;
     el('editor-menu-insert-tag').innerHTML = `${Icons.hash()} ${I18n.t('editor.insertTag')}`;
     el('editor-menu-zk').innerHTML = `${Icons.hash()} ${I18n.t('settings.sectionZettelkasten')} <span class="menu-arrow">▸</span>`;
@@ -2425,7 +2506,11 @@ const Editor = (() => {
     el('editor-preview-btn').addEventListener('click', togglePreview);
     el('editor-backlinks-btn').addEventListener('click', openBacklinks);
     el('editor-toc-btn').addEventListener('click', openToc);
-    el('toc-panel-close-btn').addEventListener('click', hideTocSidebar);
+    el('toc-panel-close-btn').addEventListener('click', toggleTocSidebar);
+    el('toc-pin-btn').innerHTML = Icons.pin();
+    el('toc-pin-btn').addEventListener('click', () => setTocPinned(true));
+    el('toc-panel-unpin-btn').innerHTML = Icons.pin(18, true);
+    el('toc-panel-unpin-btn').addEventListener('click', () => setTocPinned(false));
     el('ed-distraction-exit-btn').addEventListener('click', toggleDistractionFree);
 
     el('editor-menu-btn').addEventListener('click', toggleEditorMenu);
@@ -2455,6 +2540,8 @@ const Editor = (() => {
     });
     el('editor-menu-distraction-free').addEventListener('click', runMenuAction(toggleDistractionFree));
     el('editor-menu-search').addEventListener('click', runMenuAction(searchOpen));
+    el('editor-menu-graph').addEventListener('click', runMenuAction(openGraph));
+    GraphView.init();
     el('editor-menu-insert-id').addEventListener('click', runMenuAction(insertId));
     el('editor-menu-insert-link').addEventListener('click', runMenuAction(openLinkPicker));
     el('editor-menu-goto-id').addEventListener('click', runMenuAction(goToId));
@@ -2507,6 +2594,7 @@ const Editor = (() => {
     });
 
     ta().addEventListener('input', onEditorInput);
+    el('ed-preview').addEventListener('scroll', updateTocCurrent);
     ta().addEventListener('scroll', syncScroll);
     ta().addEventListener('keydown', e => {
       if ((e.ctrlKey || e.metaKey) && e.key === 's') {

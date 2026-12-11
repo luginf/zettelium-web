@@ -412,6 +412,7 @@
             <div id="editor-menu-main">
               <button id="editor-menu-distraction-free" class="icon-label-btn"></button>
               <button id="editor-menu-search" class="icon-label-btn"></button>
+              <button id="editor-menu-graph" class="icon-label-btn"></button>
               <button id="editor-menu-zk" class="icon-label-btn"></button>
               <button id="editor-menu-image" class="icon-label-btn"></button>
               <hr style="margin:4px 0;border:0;border-top:1px solid currentColor;opacity:.25">
@@ -504,6 +505,7 @@
       <div id="toc-panel" hidden>
         <div id="toc-panel-header">
           <span data-i18n="editor.tocTooltip"></span>
+          <button id="toc-panel-unpin-btn" data-i18n-title="editor.tocUnpin" class="icon-btn"></button>
           <button id="toc-panel-close-btn" data-i18n-title="common.close" class="icon-btn">✕</button>
         </div>
         <p id="toc-panel-empty-hint" class="hint" data-i18n="editor.tocEmptyHint" hidden></p>
@@ -553,6 +555,27 @@
   <div id="zklink-list"></div>
 </dialog>
 
+<!-- Graphe local des liens -->
+<dialog id="graph-dlg">
+  <div id="graph-header">
+    <span data-i18n="graph.title"></span>
+    <button id="graph-close" data-i18n-title="common.close">✕</button>
+  </div>
+  <div id="graph-controls">
+    <span id="graph-mode">
+      <button data-mode="graph" data-i18n="graph.modeGraph"></button>
+      <button data-mode="tree" data-i18n="graph.modeTree"></button>
+    </span>
+    <span id="graph-depth">
+      <span data-i18n="graph.depth"></span>
+      <button data-depth="1">1</button><button data-depth="2">2</button><button data-depth="3">3</button>
+    </span>
+  </div>
+  <p id="graph-msg" class="hint" hidden></p>
+  <canvas id="graph-canvas" hidden></canvas>
+  <div id="graph-tree" hidden></div>
+</dialog>
+
 <!-- Backlinks panel -->
 <dialog id="backlinks-dlg">
   <div id="backlinks-header">
@@ -567,6 +590,7 @@
 <dialog id="toc-dlg">
   <div id="toc-header">
     <span data-i18n="editor.tocTooltip"></span>
+    <button id="toc-pin-btn" data-i18n-title="editor.tocPin" class="icon-btn"></button>
     <button id="toc-close" data-i18n-title="common.close">✕</button>
   </div>
   <p id="toc-empty-hint" class="hint" data-i18n="editor.tocEmptyHint" hidden></p>

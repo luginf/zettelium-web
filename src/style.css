@@ -737,8 +737,8 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
    un bloc réellement visible même fermé (round 19bis, bug découvert via le
    panneau de fichiers épinglé : body en `flex-row` en a fait un item de
    la ligne au lieu d'un bloc poussé hors écran par le flux normal). */
-#zklink-picker-dlg[open], #backlinks-dlg[open], #toc-dlg[open], #backup-restore-dlg[open], #tag-browser-dlg[open], #repo-color-dlg[open], #plugin-choice-dlg[open], #plugin-display-dlg[open], #plugin-html-dlg[open], #plugins-dlg[open], #plugin-online-dlg[open], #tag-picker-dlg[open] { width: min(420px, 92vw); max-height: 70vh; display: flex; flex-direction: column; }
-#zklink-picker-header, #backlinks-header, #toc-header, #backup-restore-header, #rename-note-header, #tag-browser-header, #repo-color-header, #plugin-choice-header, #plugin-display-header, #plugin-html-header, #plugins-header, #plugin-online-header, #tag-picker-header {
+#zklink-picker-dlg[open], #backlinks-dlg[open], #graph-dlg[open], #toc-dlg[open], #backup-restore-dlg[open], #tag-browser-dlg[open], #repo-color-dlg[open], #plugin-choice-dlg[open], #plugin-display-dlg[open], #plugin-html-dlg[open], #plugins-dlg[open], #plugin-online-dlg[open], #tag-picker-dlg[open] { width: min(420px, 92vw); max-height: 70vh; display: flex; flex-direction: column; }
+#zklink-picker-header, #backlinks-header, #graph-header, #toc-header, #backup-restore-header, #rename-note-header, #tag-browser-header, #repo-color-header, #plugin-choice-header, #plugin-display-header, #plugin-html-header, #plugins-header, #plugin-online-header, #tag-picker-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -841,11 +841,12 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.toc-item:hover { background: var(--bg-bar); }
+.toc-item:hover, .toc-item.current { background: var(--bg-bar); }
+.toc-item.current { font-weight: bold; }
 
 /* ─── Panneau TOC latéral (round 11, sur le modèle de writhdeck-web) ────── */
 #toc-panel {
-  width: 240px;
+  width: clamp(140px, 40vw, 240px);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -853,6 +854,7 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
   background: var(--bg);
   overflow: hidden;
 }
+#toc-header span { flex: 1; }
 #toc-panel[hidden] { display: none; } /* voir la note sur [hidden] + display ailleurs dans ce fichier */
 #toc-panel-header {
   display: flex;
@@ -993,3 +995,14 @@ dialog.image-manager[open] { width: min(640px, 94vw); max-height: 80vh; overflow
 .image-manager-warn { font-size: 0.85em; color: #c0392b; }
 .image-manager-ok { color: var(--accent, #2a7); }
 .image-manager-bar { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+
+/* ─── Graphe local des liens ─────────────────────────────────────────────── */
+#graph-dlg[open] { width: min(720px, 96vw); height: min(80vh, 640px); max-height: 90vh; }
+#graph-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 6px 12px; }
+#graph-controls button { padding: 3px 12px; border: 1px solid var(--fg-bar); border-radius: 14px; background: transparent; color: var(--fg); cursor: pointer; }
+#graph-controls button.active { background: var(--bg-sel); border-color: var(--bg-sel); }
+#graph-canvas { flex: 1; width: 100%; min-height: 0; touch-action: none; cursor: grab; }
+#graph-tree { flex: 1; overflow-y: auto; }
+.graph-tree-item { padding: 8px 12px; cursor: pointer; }
+.graph-tree-item:hover { background: var(--bg-bar); }
+.graph-tree-item.ghost { color: #d46a6a; font-style: italic; cursor: default; }

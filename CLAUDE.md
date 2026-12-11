@@ -3063,3 +3063,15 @@ lecture de son nom. Ne jamais évaluer de source de greffon ailleurs. Les répon
 - Effacement définitif, après confirmation. Détection volontairement prudente (`Attachments.mentionedImageNames` : un nom d'image cité n'importe où, même sans lien ou après une espace, compte comme utilisé). Fichiers réels analysés (pas l'index), `backups/` et `plugins/` ignorés. Notes chiffrées ou illisibles comptées, avertissement affiché.
 - Correctif d'images décalées dans l'éditeur : Android, `EditorImageSpan` implémente `UpdateLayout` (sinon les lignes ne sont pas remesurées à la pose du span) ; desktop, l'overlay attend que le layout porte tous les `ParagraphStyle`.
 - Vérifié : desktop sous xvfb (dialogue, effacement d'une image, orphelines, cases, confirmation) ; web par CDP sur un dépôt OPFS ; Android : compilé et testé, pas essayé sur téléphone.
+
+## Graphe local des liens (2026-12-08)
+
+Port de `zettelium-android/.../graph/NoteGraph.kt` + `ui/GraphScreen.kt` (demande explicite : graphe/arbre aussi sur web et desktop).
+- `src/graph.js` : logique pure sans DOM (`NoteGraph.build/neighborhood/tree`, `GraphLayout.layout` Fruchterman-Reingold deterministe, PRNG mulberry32 graine 42). Noeud = chemin de la note ; noeud fantome `ghost:<zkId>` pour un lien casse. Liens orientes mais voisinage/arbre non orientes. Teste dans `test/cases.js` (6 tests, `graph.js` ajoute a `test/run.js`).
+- `src/graph-view.js` : dialogue `#graph-dlg` (canvas : glisser = deplacer, molette/pincement = zoom, clic = ouvrir, appui long 500 ms ou double-clic = recentrer ; arbre indente ; profondeur 1-3 ; cadrage automatique `fitToView`). Entree "Graphe des liens" dans le menu ⋮ de l'editeur (page principale, visible aussi en apercu), `Editor.openGraph()`.
+- Chaines `graph.*` + `editor.graph` en fr/en/es/de. Ordre de build : `graph.js` apres `zettelkasten.js`, `graph-view.js` avant `editor.js` (build.py ET Makefile).
+- Verifie en Chrome headless (CDP) avec un `Index.entries` factice ; pas de test de bout en bout avec un vrai depot (la File System Access API ne s'automatise pas).
+
+## Épingle de la TOC (2026-12-11)
+
+Parité desktop/Android : épingle dans `#toc-dlg` (active `tocSidebarMode`, ouvre le panneau) et épingle pleine dans le panneau (revient à la fenêtre). Épinglé, le panneau s'ouvre avec chaque note, sauf masqué par "✕"/icône TOC (`_tocHidden`, session). Liste rafraîchie à la saisie (300 ms). Largeur `clamp(140px, 40vw, 240px)`. À ne pas confondre avec l'ancien pin (round 12, fermeture après clic). Vérifié en Chrome headless avec un faux fichier. Section en cours surlignée (curseur, ou haut de l'aperçu).

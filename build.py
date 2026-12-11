@@ -22,6 +22,7 @@ JS_ORDER = [
     'txt2tags/toc.js',
     'txt2tags/checklist.js',
     'zettelkasten.js',
+    'graph.js',
     'crypto.js',
     'editor-formatting.js',
     'math-eval.js',
@@ -44,6 +45,7 @@ JS_ORDER = [
     'theme-editor.js',
     'tabs.js',
     'browser.js',
+    'graph-view.js',
     'editor.js',
     'app.js',
 ]

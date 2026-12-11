@@ -1690,3 +1690,61 @@ test('attachments: mentioned names and removal of image lines', () => {
   assert.equal(A.removeImageLines(t, 'n', 'media/y z.png'), 'a\n[x.png]\nvoir [x.png] ici\n[x.png]');
   assert.equal(A.removeImageLines(t, 'n', 'autre.png'), t);
 });
+
+// --- Graphe des liens (graph.js, port de NoteGraph.kt) ------------------------
+
+function gEntry(n) { return { path: `n${n}.txt`, name: `n${n}.txt`, title: `Note ${n}`, zkId: `id2026010${n}x000000`, links: [] }; }
+function gLink(e, to) { e.links.push({ zkId: `id2026010${to}x000000` }); }
+function gGraph() { // 1 -> 2 -> 3 -> 4, 5 isolee
+  const es = [1, 2, 3, 4, 5].map(gEntry);
+  gLink(es[0], 2); gLink(es[1], 3); gLink(es[2], 4);
+  return NoteGraph.build(es);
+}
+
+test('graph: build resolves links, keeps all notes as nodes', () => {
+  const g = gGraph();
+  assert.equal(g.nodes.size, 5);
+  assert.deepEqual(g.edges, [{ from: 'n1.txt', to: 'n2.txt' }, { from: 'n2.txt', to: 'n3.txt' }, { from: 'n3.txt', to: 'n4.txt' }]);
+});
+
+test('graph: broken link becomes a ghost node', () => {
+  const e = gEntry(1); e.links.push({ zkId: 'id99999999x999999' });
+  const g = NoteGraph.build([e]);
+  assert.equal(g.nodes.get('ghost:id99999999x999999').isGhost, true);
+  assert.equal(g.edges.length, 1);
+});
+
+test('graph: self links and duplicates are ignored', () => {
+  const a = gEntry(1), b = gEntry(2);
+  gLink(a, 1); gLink(a, 2); gLink(a, 2);
+  assert.equal(NoteGraph.build([a, b]).edges.length, 1);
+});
+
+test('graph: neighborhood follows links both ways up to depth', () => {
+  const g = gGraph();
+  assert.deepEqual([...g.neighborhood('n2.txt', 1).nodes.keys()].sort(), ['n1.txt', 'n2.txt', 'n3.txt']);
+  assert.equal(g.neighborhood('n2.txt', 1).edges.length, 2);
+  assert.deepEqual([...g.neighborhood('n2.txt', 2).nodes.keys()].sort(), ['n1.txt', 'n2.txt', 'n3.txt', 'n4.txt']);
+  assert.ok(!g.neighborhood('n2.txt', 3).contains('n5.txt'));
+  assert.equal(g.neighborhood('nope', 2).nodes.size, 0);
+});
+
+test('graph: tree is preorder, depth-limited, cycles cut', () => {
+  const g = gGraph();
+  const rows = g.tree('n2.txt', 1);
+  assert.deepEqual(rows.map(r => r.node.key), ['n2.txt', 'n1.txt', 'n3.txt']);
+  assert.deepEqual(rows.map(r => r.depth), [0, 1, 1]);
+  const es = [1, 2, 3].map(gEntry); gLink(es[0], 2); gLink(es[1], 3); gLink(es[2], 1);
+  const cyc = NoteGraph.build(es).tree('n1.txt', 3);
+  assert.deepEqual(cyc.map(r => r.depth), [0, 1, 1]);
+});
+
+test('graph: layout is deterministic, finite, center fixed at origin', () => {
+  const edges = [[0, 1], [0, 2], [1, 3]];
+  const a = GraphLayout.layout(4, edges), b = GraphLayout.layout(4, edges);
+  assert.deepEqual([...a], [...b]);
+  assert.ok([...a].every(Number.isFinite));
+  assert.equal(a[0], 0); assert.equal(a[1], 0);
+  const p = GraphLayout.layout(3, [[0, 1], [0, 2]]);
+  assert.ok(Math.hypot(p[2] - p[4], p[3] - p[5]) > 0.3);
+});
