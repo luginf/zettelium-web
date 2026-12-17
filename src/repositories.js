@@ -300,9 +300,11 @@ const Repositories = (() => {
   }
 
   // Dépôt Nextcloud : accès WebDAV avec la session du navigateur (voir webdav.js).
-  function openNextcloudDialog() {
-    el('nc-url').value = /^https?:/.test(location.protocol) ? location.origin : '';
-    el('nc-folder').value = el('nc-folder').value || 'Notes';
+  async function openNextcloudDialog() {
+    // Dernières valeurs saisies avec succès (IndexedDB seule, pas d'export durable).
+    const [lastUrl, lastFolder] = await Promise.all([Storage.getMeta('ncLastUrl'), Storage.getMeta('ncLastFolder')]);
+    el('nc-url').value = lastUrl || (/^https?:/.test(location.protocol) ? location.origin : '');
+    el('nc-folder').value = lastFolder || 'Notes';
     setNcStatus('');
     el('nc-connect').disabled = false;
     el('nc-dlg').showModal();
@@ -335,6 +337,8 @@ const Repositories = (() => {
           return;
         }
       }
+      Storage.setMeta('ncLastUrl', url).catch(() => {});
+      Storage.setMeta('ncLastFolder', folder).catch(() => {});
       const repo = await addRepository(handle, cfg);
       el('nc-dlg').close();
       await maybeRestoreDurableConfig(repo);
