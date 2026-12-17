@@ -1920,3 +1920,20 @@ test('editor-formatting: wordRangeAt / lineRangeAt (double et triple clic)', () 
   assert.deepEqual(EditorFormatting.lineRangeAt(t, 30), [27, t.length]);
 });
 
+
+test('FSA.countNotes: total par dossier, sous-dossiers compris, sans backups ni images', async () => {
+  await withFakeNextcloud(async (nc, root) => {
+    for (const d of ['A', 'A/B', 'backups', 'C']) nc.dirs.add(d);
+    const put = p => nc.files.set(p, { body: 'x', mtime: 1700000000000 });
+    ['top.txt', 'A/a1.txt', 'A/a2.txt', 'A/B/b1.txt', 'A/B/pic.png', 'A/B/readme.md', 'backups/top_2024.txt'].forEach(put);
+    const counts = await FSA.countNotes(root, ['.txt'], false);
+    assert.equal(counts.get(''), 4);        // top + a1 + a2 + b1 (pas .md, .png, ni backups)
+    assert.equal(counts.get('A/'), 3);
+    assert.equal(counts.get('A/B/'), 1);
+    assert.equal(counts.get('C/'), 0);
+    assert.equal(counts.has('backups/'), false);
+    assert.ok(!nc.log.some(l => l.startsWith('GET /remote')), 'aucun contenu lu');
+    const all = await FSA.countNotes(root, ['.txt'], true);   // filtre désactivé : .md compte, image jamais
+    assert.equal(all.get(''), 5);
+  });
+});

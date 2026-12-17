@@ -84,6 +84,11 @@ const Repositories = (() => {
       name.textContent = repo.name;
       item.appendChild(name);
 
+      const count = document.createElement('span');
+      count.className = 'repo-item-count';
+      count.dataset.repoId = repo.id;
+      item.appendChild(count);
+
       if (repo.permission !== 'granted') {
         const badge = document.createElement('button');
         badge.className = 'repo-item-reauth';
@@ -145,7 +150,21 @@ const Repositories = (() => {
 
       item.addEventListener('click', () => open(repo));
       list.appendChild(item);
+
+      // Nombre de notes : calculé en arrière-plan (au plus toutes les 30 s).
+      if (repo.permission === 'granted' && Date.now() - (State.folderCountsAt[repo.id] || 0) > 30000) {
+        refreshFolderCounts(repo);
+      }
     });
+    updateRepoCounts();
+  }
+
+  function updateRepoCounts() {
+    for (const span of document.querySelectorAll('#repo-list .repo-item-count')) {
+      const n = folderCount(span.dataset.repoId, '');
+      span.textContent = n === undefined ? '' : String(n);
+      span.title = n === undefined ? '' : I18n.t('browser.folderCountTooltip', { n });
+    }
   }
 
   // --- Couleur d'identification par dépôt (round 22, port de
@@ -457,6 +476,7 @@ const Repositories = (() => {
     // descendre, retirer) sont reconstruits par render() lui-même — un
     // simple nouveau rendu suffit à les rafraîchir sur changement de langue.
     document.addEventListener('i18n:apply', render);
+    document.addEventListener('foldercounts:updated', updateRepoCounts);
     // Recherche depuis l'accueil (round 28) - voir le même appel dans
     // showList() : nécessaire ici aussi pour le tout premier écran affiché
     // au chargement de l'appli (repo-screen, visible par défaut - showList()

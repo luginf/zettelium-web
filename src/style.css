@@ -187,6 +187,7 @@ input[type="text"], select {
   max-width: 45%;
 }
 .folder-item { color: var(--heading); font-weight: 500; }
+.folder-count, .repo-item-count { flex-shrink: 0; font-size: 0.85em; opacity: 0.65; font-weight: normal; }
 .repo-item-reauth {
   color: var(--heading);
   border-color: var(--heading);

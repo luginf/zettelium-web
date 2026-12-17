@@ -4,6 +4,8 @@ const State = {
   // Repositories registry, loaded from Storage at startup.
   repositories: [],        // [{id, name, dirHandle, webdav?, order, colorTag, permission}]
   activeRepositoryId: null,
+  folderCounts: {},        // repositoryId -> Map(chemin 'a/b/' ('' = racine) -> nombre de notes, sous-dossiers compris)
+  folderCountsAt: {},      // repositoryId -> date du dernier calcul (ms)
 
   // Active repository's *currently browsed folder* — root when dirStack has
   // one entry, a subfolder when deeper (phase 6 subfolder navigation,
@@ -483,6 +485,34 @@ async function dirUp() {
   State.dirStack.pop();
   await scanActiveRepo();
   return true;
+}
+
+// Recalcule en arrière-plan le nombre de notes par dossier d'un dépôt (voir
+// FSA.countNotes). Un calcul à la fois par dépôt ; prévient les écrans via
+// l'évènement `foldercounts:updated` pour qu'ils mettent leurs compteurs à jour.
+const _folderCountsRunning = new Map();
+function refreshFolderCounts(repo) {
+  if (_folderCountsRunning.has(repo.id)) return _folderCountsRunning.get(repo.id);
+  const job = (async () => {
+    try {
+      State.folderCounts[repo.id] = await FSA.countNotes(
+        repo.dirHandle, noteExtensionsList(), State.settings.noteExtensionsFilterDisabled);
+    } catch (e) {
+      console.error('Échec du comptage des notes', e);
+    } finally {
+      State.folderCountsAt[repo.id] = Date.now(); // aussi en cas d'échec : pas de nouvel essai à chaque rendu
+      _folderCountsRunning.delete(repo.id);
+      document.dispatchEvent(new CustomEvent('foldercounts:updated'));
+    }
+  })();
+  _folderCountsRunning.set(repo.id, job);
+  return job;
+}
+
+// Nombre de notes sous `path` ('' = tout le dépôt), `undefined` tant que pas calculé.
+function folderCount(repositoryId, path) {
+  const counts = State.folderCounts[repositoryId];
+  return counts ? counts.get(path) : undefined;
 }
 
 async function scanActiveRepo() {

@@ -601,7 +601,14 @@ const Browser = (() => {
       // `.folder-item` (couleur d'accent + gras) sans avoir besoin d'un
       // glyphe supplémentaire.
       item.className = 'file-item folder-item';
-      item.textContent = subdir.name;
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'file-item-name';
+      nameSpan.textContent = subdir.name;
+      item.appendChild(nameSpan);
+      const count = document.createElement('span');
+      count.className = 'folder-count';
+      count.dataset.path = subdir.path;
+      item.appendChild(count);
       item.addEventListener('click', async () => { await dirEnter(subdir); render(); });
       list.appendChild(item);
       anyRow = true;
@@ -611,6 +618,7 @@ const Browser = (() => {
       list.appendChild(renderFileRow(file));
       anyRow = true;
     }
+    updateFolderCounts();
     for (const image of (State.settings.listImages ? State.repoImages || [] : [])) {
       const row = document.createElement('div');
       row.className = 'file-item file-item-image';
@@ -667,6 +675,19 @@ const Browser = (() => {
   async function rescan() {
     await scanActiveRepo();
     render();
+    const repo = activeRepository();
+    if (repo) refreshFolderCounts(repo); // en arrière-plan : les compteurs se complètent
+  }
+
+  function countText(n) { return n === undefined ? '' : String(n); }
+
+  // Met à jour sur place les compteurs des dossiers affichés (sans re-rendre la liste).
+  function updateFolderCounts() {
+    for (const span of document.querySelectorAll('#browser-list .folder-count')) {
+      const n = folderCount(State.activeRepositoryId, span.dataset.path);
+      span.textContent = countText(n);
+      span.title = n === undefined ? '' : I18n.t('browser.folderCountTooltip', { n });
+    }
   }
 
   // Search and link repair (phase 4/5) both need the repo's index built —
@@ -1061,6 +1082,7 @@ const Browser = (() => {
     wireSidebarResizer();
     refreshI18nLabels();
     document.addEventListener('i18n:apply', refreshI18nLabels);
+    document.addEventListener('foldercounts:updated', updateFolderCounts);
 
     el('browser-back-btn').addEventListener('click', backOrUp);
     el('browser-refresh-btn').addEventListener('click', async () => { await rescan(); reindexActive(); });

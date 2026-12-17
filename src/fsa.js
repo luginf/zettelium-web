@@ -120,6 +120,27 @@ const FSA = (() => {
     return files;
   }
 
+  // Nombre de notes par dossier, sous-dossiers compris : Map `chemin/` -> total
+  // (`''` = racine du dépôt). Ne lit que les NOMS (ni contenu ni date) : léger
+  // même sur un dépôt WebDAV (un PROPFIND par dossier).
+  async function countNotes(dirHandle, extensions, filterDisabled) {
+    const counts = new Map();
+    async function walk(dir, prefix) {
+      let n = 0;
+      for await (const [name, handle] of dir.entries()) {
+        if (handle.kind === 'directory') {
+          if (name !== BACKUPS_DIR_NAME) n += await walk(handle, `${prefix}${name}/`);
+        } else if (handle.kind === 'file' && isNoteFileName(name, extensions, filterDisabled)) {
+          n++;
+        }
+      }
+      counts.set(prefix, n);
+      return n;
+    }
+    await walk(dirHandle, '');
+    return counts;
+  }
+
   async function readFileText(fileHandle) {
     const file = await fileHandle.getFile();
     return await file.text();
@@ -190,7 +211,7 @@ const FSA = (() => {
 
   return {
     supported, pickDirectory, queryPermission, requestPermission,
-    statFile, isNoteFileName, listChildren, listNoteFilesRecursive, readFileText,
+    statFile, countNotes, isNoteFileName, listChildren, listNoteFilesRecursive, readFileText,
     getParentDirHandle, renameFile, writeNewFile, createNoteFile, deleteFile,
     BACKUPS_DIR_NAME, PLUGINS_DIR_NAME
   };
