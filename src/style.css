@@ -883,7 +883,7 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
 /* ─── Per-note actions (create / rename / move / delete, round 8-gap) ──── */
 .file-item-actions-btn { flex-shrink: 0; }
 
-#new-note-header, #note-actions-header, #note-rename-header, #note-move-header {
+#nc-header, #new-note-header, #note-actions-header, #note-rename-header, #note-move-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -891,6 +891,9 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
   background: var(--bg-bar);
 }
 #new-note-body, #note-rename-body { padding: 8px 20px; }
+#nc-body { padding: 8px 20px; display: flex; flex-direction: column; gap: 6px; min-width: min(420px, 90vw); }
+#nc-body input { width: 100%; }
+#nc-body .hint { margin: 4px 0 0; }
 #new-note-input, #note-rename-input { width: 100%; }
 
 #note-actions-body { display: flex; flex-direction: column; padding: 4px 0; }

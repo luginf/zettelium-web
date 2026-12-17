@@ -20,6 +20,7 @@
     <button id="repo-settings-btn" data-i18n-title="common.settings" class="icon-btn"></button>
     <button id="repo-help-btn" data-help data-i18n-title="help.title">?</button>
     <button id="repo-add-btn" data-i18n-title="repo.addTooltip" data-i18n="repo.addButton"></button>
+    <button id="repo-add-nc-btn" data-i18n-title="repo.addNextcloudTooltip" data-i18n="repo.addNextcloudButton"></button>
   </div>
   <!-- Recherche depuis l'accueil (round 28, comme zettelium-android :
        SearchScreen atteignable sans dépôt ambiant) - masquée avec 0 ou 1
@@ -775,6 +776,25 @@
     <button id="repo-color-custom-confirm" data-i18n="repo.colorCustomConfirm" disabled></button>
   </div>
   <input id="repo-color-custom-input" type="color" hidden>
+</dialog>
+
+<!-- Dépôt Nextcloud (WebDAV, session du navigateur : même domaine que Nextcloud) -->
+<dialog id="nc-dlg">
+  <div id="nc-header">
+    <span data-i18n="repo.ncTitle"></span>
+  </div>
+  <div id="nc-body">
+    <label for="nc-url" data-i18n="repo.ncUrlLabel"></label>
+    <input type="text" id="nc-url" autocomplete="off" spellcheck="false">
+    <label for="nc-folder" data-i18n="repo.ncFolderLabel"></label>
+    <input type="text" id="nc-folder" autocomplete="off" spellcheck="false">
+    <p class="hint" data-i18n="repo.ncHint"></p>
+    <p id="nc-status" class="hint" hidden></p>
+  </div>
+  <div class="dlg-btn-row">
+    <button id="nc-cancel" data-i18n="common.cancel"></button>
+    <button id="nc-connect" data-i18n="repo.ncConnect"></button>
+  </div>
 </dialog>
 
 <!-- New note -->

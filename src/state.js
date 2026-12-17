@@ -2,7 +2,7 @@
 // In-memory application state (phase 1 scope — see PLAN.md section 8).
 const State = {
   // Repositories registry, loaded from Storage at startup.
-  repositories: [],        // [{id, name, dirHandle, order, colorTag, permission}]
+  repositories: [],        // [{id, name, dirHandle, webdav?, order, colorTag, permission}]
   activeRepositoryId: null,
 
   // Active repository's *currently browsed folder* — root when dirStack has
@@ -315,6 +315,9 @@ async function loadState() {
     Storage.getMeta('pluginColors')
   ]);
   State.repositories = (repos || []).sort((a, b) => a.order - b.order);
+  for (const repo of State.repositories) {
+    if (repo.webdav) repo.dirHandle = WebDav.createRootHandle(repo.webdav);
+  }
   State.favorites = new Set(await Storage.getAllFavorites());
   State.settings.noteSortFavoritesFirst = (await Storage.getMeta('noteSortFavoritesFirst')) === true;
   State.settings.startupMode = (await Storage.getMeta('startupMode')) || 'last_note';
@@ -362,11 +365,13 @@ async function loadState() {
   }));
 }
 
-async function addRepository(dirHandle) {
+// `webdav` ({baseUrl, user, folder}) pour un dépôt Nextcloud, absent sinon.
+async function addRepository(dirHandle, webdav) {
   const repo = {
     id: crypto.randomUUID(),
     name: dirHandle.name,
     dirHandle,
+    ...(webdav ? { webdav } : {}),
     order: State.repositories.length,
     colorTag: null,
     includeExtensionInLinks: false, // Repository.includeExtensionInLinks (Android) — per-repo, see zettelkasten.js

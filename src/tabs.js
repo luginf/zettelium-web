@@ -96,7 +96,7 @@ const Tabs = (() => {
       let dir = repo.dirHandle;
       for (const seg of segments) dir = await dir.getDirectoryHandle(seg);
       const fileHandle = await dir.getFileHandle(name);
-      const f = await fileHandle.getFile();
+      const f = await FSA.statFile(fileHandle);
       return { path: tab.path, name, fileHandle, lastModified: f.lastModified };
     } catch (e) {
       // Seule une vraie absence retire l'onglet ; permission perdue/erreur transitoire : on le garde.

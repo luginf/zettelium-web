@@ -17,7 +17,7 @@ const ImageManager = (() => {
         if (handle.kind === 'directory') {
           if (name !== FSA.BACKUPS_DIR_NAME && name !== FSA.PLUGINS_DIR_NAME) await walk(handle, `${prefix}${name}/`);
         } else if (Attachments.isImageName(name)) {
-          images.push({ path: prefix + name, name, handle, parent: dir, size: (await handle.getFile()).size });
+          images.push({ path: prefix + name, name, handle, parent: dir, size: (await FSA.statFile(handle)).size });
         } else if (FSA.isNoteFileName(name, extensions, disabled)) {
           notes.push({ path: prefix + name, handle });
         }

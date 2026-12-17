@@ -102,7 +102,7 @@ const Index = (() => {
     const idRegex = ZettelkastenLinks.compileIdRegex(State.settings.idPattern);
     let lastModified = file.lastModified;
     try {
-      lastModified = (await file.fileHandle.getFile()).lastModified;
+      lastModified = (await FSA.statFile(file.fileHandle, true)).lastModified;
     } catch (_) {
       // conserve la valeur fournie par l'appelant
     }

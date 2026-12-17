@@ -1748,3 +1748,160 @@ test('graph: layout is deterministic, finite, center fixed at origin', () => {
   const p = GraphLayout.layout(3, [[0, 1], [0, 2]]);
   assert.ok(Math.hypot(p[2] - p[4], p[3] - p[5]) > 0.3);
 });
+
+// ---- webdav.js : analyse du Multi-Status + handles contre un faux Nextcloud ----
+
+function fakeNextcloud() {
+  const PREFIX = '/remote.php/dav/files/alice/';
+  const files = new Map();      // chemin relatif -> { body: string, mtime: ms }
+  const dirs = new Set(['']);
+  const log = [];
+  const rel = u => decodeURIComponent(new URL(u).pathname.slice(PREFIX.length)).replace(/\/+$/, '');
+  const parentOf = p => p.split('/').slice(0, -1).join('/');
+  const entry = (p, isDir) => {
+    const f = files.get(p);
+    const href = PREFIX + p.split('/').filter(Boolean).map(encodeURIComponent).join('/') + (isDir ? '/' : '');
+    return `<d:response><d:href>${href.replace(/&/g, '&amp;')}</d:href><d:propstat><d:prop>` +
+      `<d:getlastmodified>${new Date(isDir ? 0 : f.mtime).toUTCString()}</d:getlastmodified>` +
+      (isDir ? '<d:resourcetype><d:collection/></d:resourcetype>'
+             : `<d:getcontentlength>${Buffer.byteLength(f.body)}</d:getcontentlength><d:resourcetype/><d:getetag>&quot;e${f.mtime}&quot;</d:getetag>`) +
+      '</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>';
+  };
+  const handler = async (url, init = {}) => {
+    const u = new URL(url);
+    const method = init.method || 'GET';
+    log.push(method + ' ' + decodeURIComponent(u.pathname));
+    if (u.pathname === '/index.php/csrftoken') return new Response(JSON.stringify({ token: 'tok' }));
+    if (u.pathname === '/ocs/v1.php/cloud/user') return new Response(JSON.stringify({ ocs: { data: { id: 'alice' } } }));
+    assert.equal(init.headers.requesttoken, 'tok');
+    const p = rel(url);
+    if (method === 'PROPFIND') {
+      const isDir = dirs.has(p);
+      if (!isDir && !files.has(p)) return new Response('', { status: 404 });
+      let xml = '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">' + entry(p, isDir);
+      if (isDir && init.headers.Depth === '1') {
+        for (const d of dirs) if (d && parentOf(d) === p) xml += entry(d, true);
+        for (const f of files.keys()) if (parentOf(f) === p) xml += entry(f, false);
+      }
+      return new Response(xml + '</d:multistatus>', { status: 207 });
+    }
+    if (method === 'GET') {
+      if (!files.has(p)) return new Response('', { status: 404 });
+      const f = files.get(p);
+      return new Response(f.body, { headers: { 'Last-Modified': new Date(f.mtime).toUTCString(), ETag: '"e' + f.mtime + '"' } });
+    }
+    if (method === 'PUT') {
+      if (!dirs.has(parentOf(p))) return new Response('', { status: 409 });
+      if (init.headers['If-None-Match'] === '*' && files.has(p)) return new Response('', { status: 412 });
+      files.set(p, { body: init.body instanceof Blob ? await init.body.text() : String(init.body), mtime: 1700000000000 + log.length * 1000 });
+      return new Response('', { status: 201 });
+    }
+    if (method === 'MKCOL') { dirs.add(p); return new Response('', { status: 201 }); }
+    if (method === 'DELETE') {
+      if (!files.delete(p)) return new Response('', { status: 404 });
+      return new Response(null, { status: 204 });
+    }
+    if (method === 'MOVE') {
+      const dest = rel(init.headers.Destination);
+      if (files.has(dest)) return new Response('', { status: 412 });
+      files.set(dest, files.get(p)); files.delete(p);
+      return new Response('', { status: 201 });
+    }
+    return new Response('', { status: 405 });
+  };
+  return { handler, files, dirs, log };
+}
+
+async function withFakeNextcloud(fn) {
+  const nc = fakeNextcloud();
+  const saved = globalThis.fetch;
+  globalThis.fetch = nc.handler;
+  try {
+    const root = WebDav.createRootHandle({ baseUrl: 'https://cloud.test', user: 'alice', folder: '' });
+    await fn(nc, root);
+  } finally {
+    globalThis.fetch = saved;
+  }
+}
+
+test('webdav: parseMultistatus lit dossiers, fichiers, dates et chemins encodés', () => {
+  const xml = '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">' +
+    '<d:response><d:href>/remote.php/dav/files/alice/Notes%20a/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>' +
+    '<d:response><d:href>/remote.php/dav/files/alice/Notes%20a/r%26d.txt</d:href><d:propstat><d:prop>' +
+    '<d:getlastmodified>Tue, 14 Nov 2023 22:13:20 GMT</d:getlastmodified><d:getcontentlength>12</d:getcontentlength>' +
+    '<d:resourcetype/><d:getetag>&quot;abc&quot;</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>' +
+    '<d:propstat><d:prop><d:foo/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat></d:response></d:multistatus>';
+  const [dir, file] = WebDav.parseMultistatus(xml);
+  assert.equal(dir.path, '/remote.php/dav/files/alice/Notes a');
+  assert.equal(dir.isDir, true);
+  assert.equal(file.path, '/remote.php/dav/files/alice/Notes a/r&d.txt');
+  assert.equal(file.isDir, false);
+  assert.equal(file.size, 12);
+  assert.equal(file.lastModified, Date.UTC(2023, 10, 14, 22, 13, 20));
+  assert.equal(file.etag, '"abc"');
+});
+
+test('webdav: créer, lister, lire, écrire, renommer, supprimer', async () => {
+  await withFakeNextcloud(async (nc, root) => {
+    const sub = await root.getDirectoryHandle('Notes', { create: true });
+    assert.ok(nc.dirs.has('Notes'));
+    const fh = await sub.getFileHandle('a é.txt', { create: true });
+    const w = await fh.createWritable();
+    await w.write('héllo');
+    await w.close();
+    assert.equal(nc.files.get('Notes/a é.txt').body, 'héllo');
+    assert.equal(await (await fh.getFile()).text(), 'héllo');
+
+    const names = [];
+    for await (const [name, h] of sub.entries()) names.push([name, h.kind]);
+    assert.deepEqual(names, [['a é.txt', 'file']]);
+    const st = await (await sub.getFileHandle('a é.txt')).stat();
+    assert.equal(st.size, Buffer.byteLength('héllo'));
+
+    // getFileHandle({create:true}) sur un fichier existant ne le vide pas
+    const again = await sub.getFileHandle('a é.txt', { create: true });
+    assert.equal(await (await again.getFile()).text(), 'héllo');
+
+    await fh.move('b.txt');
+    assert.equal(fh.name, 'b.txt');
+    assert.ok(nc.files.has('Notes/b.txt') && !nc.files.has('Notes/a é.txt'));
+
+    await sub.removeEntry('b.txt');
+    assert.equal(nc.files.size, 0);
+    await assert.rejects(sub.getFileHandle('b.txt'), { name: 'NotFoundError' });
+    await assert.rejects(sub.removeEntry('b.txt'), { name: 'NotFoundError' });
+  });
+});
+
+test('webdav: le listing ne télécharge aucun contenu (stat depuis PROPFIND)', async () => {
+  await withFakeNextcloud(async (nc, root) => {
+    for (const n of ['a.txt', 'b.txt', 'c.txt']) nc.files.set(n, { body: 'x', mtime: 1700000000000 });
+    const files = await FSA.listChildren(root, ['.txt'], false);
+    assert.equal(files.files.length, 3);
+    assert.equal(files.files[0].lastModified, 1700000000000);
+    assert.ok(!nc.log.some(l => l.startsWith('GET /remote')), nc.log.join('\n'));
+    assert.equal(nc.log.filter(l => l.startsWith('PROPFIND')).length, 1);
+  });
+});
+
+test('webdav: stat({fresh}) voit une modification externe', async () => {
+  await withFakeNextcloud(async (nc, root) => {
+    nc.files.set('n.txt', { body: 'v1', mtime: 1700000000000 });
+    const fh = await root.getFileHandle('n.txt');
+    assert.equal((await fh.stat()).lastModified, 1700000000000);
+    nc.files.get('n.txt').mtime = 1700000099000;
+    assert.equal((await fh.stat()).lastModified, 1700000000000);          // valeur du listing
+    assert.equal((await fh.stat({ fresh: true })).lastModified, 1700000099000);
+  });
+});
+
+test('webdav: isSameEntry, fichier créé sans dossier parent = erreur', async () => {
+  await withFakeNextcloud(async (nc, root) => {
+    const a = await root.getDirectoryHandle('D', { create: true });
+    const b = await root.getDirectoryHandle('D');
+    assert.equal(await a.isSameEntry(b), true);
+    assert.equal(await a.isSameEntry(root), false);
+    nc.dirs.delete('D');
+    await assert.rejects(a.getFileHandle('x.txt', { create: true }));
+  });
+});

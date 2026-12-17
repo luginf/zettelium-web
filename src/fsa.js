@@ -32,6 +32,15 @@ const FSA = (() => {
     return await handle.requestPermission({ mode });
   }
 
+  // Taille/date d'un fichier sans en lire le contenu. Un handle WebDAV a
+  // `stat()` (valeur du dernier listing, ou `fresh` = requête au serveur) ;
+  // un handle natif passe par `getFile()`, qui est déjà gratuit.
+  async function statFile(handle, fresh = false) {
+    if (typeof handle.stat === 'function') return await handle.stat({ fresh });
+    const file = await handle.getFile();
+    return { lastModified: file.lastModified, size: file.size };
+  }
+
   function isNoteFileName(name, extensions, filterDisabled) {
     // Une image n'est jamais une note, même avec « tous les fichiers ».
     if (Attachments.isImageName(name)) return false;
@@ -76,7 +85,7 @@ const FSA = (() => {
         continue;
       }
       if (!isNoteFileName(name, extensions, filterDisabled)) continue;
-      const file = await handle.getFile();
+      const file = await statFile(handle);
       files.push({ path: prefix + name, name, fileHandle: handle, lastModified: file.lastModified, size: file.size });
     }
     files.sort((a, b) => a.name.localeCompare(b.name));
@@ -104,7 +113,7 @@ const FSA = (() => {
       }
       if (handle.kind !== 'file') continue;
       if (!isNoteFileName(name, extensions, filterDisabled)) continue;
-      const file = await handle.getFile();
+      const file = await statFile(handle);
       files.push({ path: prefix + name, name, fileHandle: handle, lastModified: file.lastModified, size: file.size });
     }
     files.sort((a, b) => a.path.localeCompare(b.path));
@@ -181,7 +190,7 @@ const FSA = (() => {
 
   return {
     supported, pickDirectory, queryPermission, requestPermission,
-    isNoteFileName, listChildren, listNoteFilesRecursive, readFileText,
+    statFile, isNoteFileName, listChildren, listNoteFilesRecursive, readFileText,
     getParentDirHandle, renameFile, writeNewFile, createNoteFile, deleteFile,
     BACKUPS_DIR_NAME, PLUGINS_DIR_NAME
   };

@@ -299,6 +299,58 @@ const Repositories = (() => {
     render();
   }
 
+  // Dépôt Nextcloud : accès WebDAV avec la session du navigateur (voir webdav.js).
+  function openNextcloudDialog() {
+    el('nc-url').value = /^https?:/.test(location.protocol) ? location.origin : '';
+    el('nc-folder').value = el('nc-folder').value || 'Notes';
+    setNcStatus('');
+    el('nc-connect').disabled = false;
+    el('nc-dlg').showModal();
+  }
+
+  function setNcStatus(text) {
+    el('nc-status').textContent = text;
+    el('nc-status').hidden = !text;
+  }
+
+  async function connectNextcloud() {
+    const url = el('nc-url').value.trim();
+    const folder = el('nc-folder').value.trim();
+    el('nc-connect').disabled = true;
+    setNcStatus(I18n.t('repo.ncConnecting'));
+    try {
+      let result;
+      try {
+        result = await WebDav.connect(url, folder);
+      } catch (e) {
+        if (e.code !== 'folderMissing') throw e;
+        if (!confirm(I18n.t('repo.ncCreateFolder', { folder }))) { setNcStatus(''); return; }
+        result = await WebDav.connect(url, folder, { create: true });
+      }
+      const { cfg, handle } = result;
+      for (const repo of State.repositories) {
+        const known = repo.webdav;
+        if (known && known.baseUrl === cfg.baseUrl && known.user === cfg.user && known.folder === cfg.folder) {
+          setNcStatus(I18n.t('repo.ncAlready'));
+          return;
+        }
+      }
+      const repo = await addRepository(handle, cfg);
+      el('nc-dlg').close();
+      await maybeRestoreDurableConfig(repo);
+      render();
+    } catch (e) {
+      if (e.code === 'crossOrigin') setNcStatus(I18n.t('repo.ncCrossOrigin', { origin: location.origin }));
+      else if (e.code === 'notLoggedIn') {
+        setNcStatus(I18n.t('repo.ncNotLoggedIn'));
+        window.open(url.replace(/\/+$/, '') + '/login', '_blank');
+      } else if (e.code === 'unreachable') setNcStatus(I18n.t('repo.ncUnreachable'));
+      else setNcStatus(e.message);
+    } finally {
+      el('nc-connect').disabled = false;
+    }
+  }
+
   function showList() {
     State.activeRepositoryId = null;
     // Liste de fichiers épinglée (round 19) : quitter le dépôt referme
@@ -369,6 +421,9 @@ const Repositories = (() => {
 
   function init() {
     el('repo-add-btn').addEventListener('click', addViaPicker);
+    el('repo-add-nc-btn').addEventListener('click', openNextcloudDialog);
+    el('nc-cancel').addEventListener('click', () => el('nc-dlg').close());
+    el('nc-connect').addEventListener('click', connectNextcloud);
     renderColorSwatches();
 
     el('repo-search-input').addEventListener('input', render);

@@ -168,7 +168,7 @@ const Editor = (() => {
     _isEncrypted = false;
     _cryptoPassword = null;
     try {
-      _baselineMtime = (await file.fileHandle.getFile()).lastModified;
+      _baselineMtime = (await FSA.statFile(file.fileHandle, true)).lastModified;
     } catch (e) {
       _baselineMtime = file.lastModified;
     }
@@ -932,7 +932,7 @@ const Editor = (() => {
     _dirty = false;
     updateTitle();
     try {
-      _baselineMtime = (await _file.fileHandle.getFile()).lastModified;
+      _baselineMtime = (await FSA.statFile(_file.fileHandle, true)).lastModified;
     } catch (e) {
       // best-effort — une divergence ici ne fait qu'un futur faux-positif
     }
@@ -990,6 +990,8 @@ const Editor = (() => {
     if (!_file) return 'unchanged';
     let file;
     try {
+      // stat d'abord : sur WebDAV, évite de retélécharger la note à chaque retour de focus
+      if ((await FSA.statFile(_file.fileHandle, true)).lastModified === _baselineMtime) return 'unchanged';
       file = await _file.fileHandle.getFile();
     } catch (e) {
       return 'unchanged'; // ne bloque jamais sur un échec de lecture du mtime

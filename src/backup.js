@@ -48,7 +48,7 @@ const Backup = (() => {
     const backups = [];
     for await (const [name, handle] of backupsDir.entries()) {
       if (handle.kind !== 'file' || !name.startsWith(prefix)) continue;
-      const file = await handle.getFile();
+      const file = await FSA.statFile(handle);
       backups.push({ name, fileHandle: handle, lastModified: file.lastModified });
     }
     backups.sort((a, b) => b.lastModified - a.lastModified);

@@ -116,7 +116,9 @@ test/
 - **Settings**: IndexedDB `meta` store, plus a durable `zettelium.ini` mirror written to the primary (first-added) repository. The custom preview CSS is IndexedDB-only (multi-line CSS doesn't fit the `.ini` file's `key = value` format).
 - **Cursor positions** and **favorites**: small IndexedDB stores, keyed by repository + note path.
 
-Nothing is sent to any server.
+- **Nextcloud (WebDAV)**: a repository can also be a Nextcloud folder (`+ Nextcloud`). Zettelium must then be served from the **same domain as Nextcloud** (copy `zettelium.html` to the Nextcloud web root, e.g. `/zettelium/zettelium.html`): access reuses your Nextcloud browser session (so 2FA applies) plus its CSRF token, no CORS configuration and no password stored. Only the folder description (URL, user, path) is kept in IndexedDB. Use a dedicated Nextcloud account that only sees the notes folder.
+
+Nothing is sent to any server, except WebDAV requests to your own Nextcloud for such repositories.
 
 ## Related projects
 

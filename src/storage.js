@@ -62,7 +62,10 @@ const Storage = (() => {
     return tx('repositories', 'readonly', s => s.getAll());
   }
   function putRepository(repo) {
-    return tx('repositories', 'readwrite', s => s.put(repo));
+    // Un dépôt WebDAV est décrit par `repo.webdav` ; son handle (objet à
+    // méthodes, non clonable) est reconstruit au chargement (state.js).
+    const record = repo.webdav ? { ...repo, dirHandle: null } : repo;
+    return tx('repositories', 'readwrite', s => s.put(record));
   }
   function deleteRepository(id) {
     return tx('repositories', 'readwrite', s => s.delete(id));

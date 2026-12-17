@@ -20,6 +20,8 @@ const FILES = [
   'txt2tags/summary.js',
   'txt2tags/toc.js',
   'txt2tags/checklist.js',
+  'fsa.js',
+  'webdav.js',
   'zettelkasten.js',
   'graph.js',
   'attachments.js',
