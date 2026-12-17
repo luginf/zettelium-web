@@ -2672,6 +2672,23 @@ const Editor = (() => {
       _dragAnchorOffset = correctedOffsetAt(e.clientX, e.clientY);
       _didDragSelect = false;
       _lastDragPreviewTime = 0;
+      // Double/triple-clic : la sélection native de mot/ligne se résout avec les
+      // métriques uniformes du textarea, donc tombe sur un AUTRE mot dès que des
+      // titres agrandis décalent l'overlay (même cause que le clic simple, round
+      // 20bis). On la calcule ici sur la position corrigée, et on empêche la
+      // sélection native.
+      if (e.detail >= 2 && _dragAnchorOffset !== null) {
+        const text = ta().value;
+        const [lo, hi] = e.detail === 2
+          ? EditorFormatting.wordRangeAt(text, _dragAnchorOffset)
+          : EditorFormatting.lineRangeAt(text, _dragAnchorOffset);
+        e.preventDefault();
+        ta().focus();
+        ta().setSelectionRange(lo, hi);
+        updateSelectionHighlight();
+        updateCaretIndicator();
+        _dragAnchorOffset = null;
+      }
     });
     // Round 31 (retour utilisateur : "la sélection finale est correcte,
     // mais pendant qu'on sélectionne c'est toujours décalé — juste
@@ -2713,19 +2730,23 @@ const Editor = (() => {
     // déjà l'état actuel (post-défilement éventuel) du contenu.
     ta().addEventListener('mouseup', e => {
       if (e.button !== 0) return;
-      if (ta().selectionStart === ta().selectionEnd) {
-        const corrected = correctedOffsetAt(e.clientX, e.clientY);
-        if (corrected !== null && corrected !== ta().selectionStart) {
-          ta().setSelectionRange(corrected, corrected);
-          updateCaretIndicator();
-        }
-      } else if (_didDragSelect && _dragAnchorOffset !== null) {
+      // Glisser testé EN PREMIER : avec des titres agrandis, la résolution
+      // native peut laisser une sélection VIDE à la fin d'un vrai glisser
+      // (Firefox) ; l'ancien ordre la prenait alors pour un simple clic et
+      // réduisait la sélection au point de relâchement.
+      if (_didDragSelect && _dragAnchorOffset !== null) {
         const focusOffset = correctedOffsetAt(e.clientX, e.clientY);
         if (focusOffset !== null) {
           const lo = Math.min(_dragAnchorOffset, focusOffset);
           const hi = Math.max(_dragAnchorOffset, focusOffset);
           ta().setSelectionRange(lo, hi, _dragAnchorOffset <= focusOffset ? 'forward' : 'backward');
           updateSelectionHighlight();
+          updateCaretIndicator();
+        }
+      } else if (ta().selectionStart === ta().selectionEnd) {
+        const corrected = correctedOffsetAt(e.clientX, e.clientY);
+        if (corrected !== null && corrected !== ta().selectionStart) {
+          ta().setSelectionRange(corrected, corrected);
           updateCaretIndicator();
         }
       }

@@ -1905,3 +1905,18 @@ test('webdav: isSameEntry, fichier créé sans dossier parent = erreur', async (
     await assert.rejects(a.getFileHandle('x.txt', { create: true }));
   });
 });
+
+test('editor-formatting: wordRangeAt / lineRangeAt (double et triple clic)', () => {
+  const t = 'Premier mot_a, éclair  fin\nLigne 2';
+  assert.deepEqual(EditorFormatting.wordRangeAt(t, 2), [0, 7]);
+  assert.deepEqual(EditorFormatting.wordRangeAt(t, 7), [0, 7]);          // fin de mot : ce mot
+  assert.deepEqual(EditorFormatting.wordRangeAt(t, 10), [8, 13]);        // underscore compris
+  assert.deepEqual(EditorFormatting.wordRangeAt(t, 15), [15, 21]);       // accent
+  assert.deepEqual(EditorFormatting.wordRangeAt(t, 22), [21, 23]);       // espaces
+  assert.deepEqual(EditorFormatting.wordRangeAt(t, 13), [8, 13]);        // entre mot et virgule : le mot
+  assert.deepEqual(EditorFormatting.wordRangeAt(t, 14), [14, 15]);       // espace seul après la virgule
+  assert.deepEqual(EditorFormatting.wordRangeAt(t, 26), [23, 26]);       // fin de ligne : pas de \n
+  assert.deepEqual(EditorFormatting.lineRangeAt(t, 4), [0, 26]);
+  assert.deepEqual(EditorFormatting.lineRangeAt(t, 30), [27, t.length]);
+});
+

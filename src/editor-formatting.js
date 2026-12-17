@@ -253,8 +253,38 @@ const EditorFormatting = (() => {
       line.slice(Math.min(indent.length, LIST_INDENT_UNIT.length)));
   }
 
+  const WORD_CHAR = /[\p{L}\p{N}_]/u;
+
+  /** Sélection d'un double-clic en `offset` : le mot (lettres/chiffres/`_`), sinon
+   *  la suite d'espaces, sinon le seul caractère. Un offset en fin de mot (moitié
+   *  droite de sa dernière lettre) retient ce mot. Jamais à travers un retour à
+   *  la ligne. Renvoie [début, fin]. */
+  function wordRangeAt(text, offset) {
+    const at = i => (i >= 0 && i < text.length ? text[i] : '');
+    let i = offset;
+    if (!WORD_CHAR.test(at(i)) && WORD_CHAR.test(at(i - 1))) i -= 1;
+    const c = at(i);
+    if (c === '') return [offset, offset];
+    const same = WORD_CHAR.test(c) ? ch => WORD_CHAR.test(ch)
+      : (c === ' ' || c === '\t') ? ch => ch === ' ' || ch === '\t'
+      : null;
+    if (!same) return [i, i + 1];
+    let a = i, b = i + 1;
+    while (a > 0 && same(text[a - 1])) a--;
+    while (b < text.length && same(text[b])) b++;
+    return [a, b];
+  }
+
+  /** Sélection d'un triple-clic en `offset` : la ligne, sans son retour à la ligne. */
+  function lineRangeAt(text, offset) {
+    const a = text.lastIndexOf('\n', offset - 1) + 1;
+    const nl = text.indexOf('\n', offset);
+    return [a, nl === -1 ? text.length : nl];
+  }
+
   return { toggleItalic, toggleComment, cleanTagName, tagInsertion,
     wrapInline, toggleLinePrefix, toggleHeading,
     continueListOnNewline, indentListLines, dedentListLines,
+    wordRangeAt, lineRangeAt,
   };
 })();
