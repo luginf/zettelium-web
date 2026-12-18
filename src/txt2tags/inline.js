@@ -53,6 +53,18 @@ const Txt2TagsInline = (() => {
       Image(m.groups.path ?? m.groups.apath ?? ''));
     consider(Txt2TagsRegexes.link, Txt2TagsRegexes.link.exec(text), m =>
       Link([Text(m[0])], m[0]));
+    const custom = CustomSyntax.active();
+    if (custom) {
+      if (custom.mono) consider(custom.mono, custom.mono.exec(text), m => Mono(m[1]));
+      const cfont = (regex, build) => {
+        if (regex) consider(regex, regex.exec(text), m => build(parse(m[1], regex, markdown)));
+      };
+      cfont(custom.bold, Bold);
+      cfont(custom.underline, Underline);
+      cfont(custom.italic, Italic);
+      cfont(custom.strike, Strike);
+      return best;
+    }
     consider(Txt2TagsRegexes.fontMono, Txt2TagsRegexes.fontMono.exec(text), m => Mono(m[1]));
     const nested = (build, regex) => m => build(parse(m[1], regex, markdown));
     const font = (regex, build) => consider(regex, regex.exec(text), nested(build, regex));

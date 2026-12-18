@@ -65,6 +65,8 @@ const State = {
     editorImagePreview: false,
     // 'txt2tags' ou 'markdown' : syntaxe écrite par le menu et interprétée à l'aperçu.
     markupPreference: 'txt2tags',
+    // Table du balisage `custom` (voir txt2tags/custom.js) ; '' = valeurs par défaut.
+    customSyntax: '',
     // Titre de la note liée devant un lien Zettelkasten, dans l'aperçu.
     previewLinkTitles: true,
 
@@ -253,6 +255,7 @@ async function maybeRestoreDurableConfig(repo) {
     setTabsEnabled(State.settings.tabsEnabled),
     ...['listImages', 'imageLocation', 'imageNaming', 'imageMaxKb', 'editorImagePreview'].map(k => setImageSetting(k, State.settings[k])),
     setMarkupPreference(State.settings.markupPreference),
+    setCustomSyntax(State.settings.customSyntax),
     setPreviewLinkTitles(State.settings.previewLinkTitles),
     setEditorFontFamily(State.settings.editorFontFamily),
     setEditorFontSize(State.settings.editorFontSize),
@@ -330,6 +333,8 @@ async function loadState() {
   State.settings.imageMaxKb = (await Storage.getMeta('imageMaxKb')) || 0;
   State.settings.editorImagePreview = (await Storage.getMeta('editorImagePreview')) === true;
   State.settings.markupPreference = (await Storage.getMeta('markupPreference')) || 'txt2tags';
+  State.settings.customSyntax = (await Storage.getMeta('customSyntax')) || '';
+  applyCustomSyntax();
   State.settings.previewLinkTitles = (await Storage.getMeta('previewLinkTitles')) !== false;
   if (noteExtensions !== undefined) State.settings.noteExtensions = noteExtensions;
   if (filterDisabled !== undefined) State.settings.noteExtensionsFilterDisabled = filterDisabled;
@@ -589,9 +594,22 @@ async function setStartupMode(value) {
   scheduleDurableExport();
 }
 
+function applyCustomSyntax() {
+  CustomSyntax.set(State.settings.markupPreference === 'custom' ? CustomSyntax.decode(State.settings.customSyntax) : null);
+}
+
+async function setCustomSyntax(value) {
+  State.settings.customSyntax = value;
+  await Storage.setMeta('customSyntax', value);
+  applyCustomSyntax();
+  document.dispatchEvent(new Event('markup:change'));
+  scheduleDurableExport();
+}
+
 async function setMarkupPreference(value) {
   State.settings.markupPreference = value;
   await Storage.setMeta('markupPreference', value);
+  applyCustomSyntax();
   document.dispatchEvent(new Event('markup:change'));
   scheduleDurableExport();
 }
@@ -756,6 +774,7 @@ function isFavorite(repositoryId, path) {
 }
 
 async function toggleFavorite(repositoryId, path) {
+  await reloadFavorites(repositoryId);
   const key = favoriteKey(repositoryId, path);
   if (State.favorites.has(key)) {
     State.favorites.delete(key);
@@ -763,6 +782,74 @@ async function toggleFavorite(repositoryId, path) {
   } else {
     State.favorites.add(key);
     await Storage.putFavorite(key);
+  }
+  await writeFavoritesFile(repositoryId);
+}
+
+// --- Favoris partagés : `zettelium.json` à la racine de chaque dépôt ------
+// Source de vérité entre plateformes (chemins relatifs) ; IndexedDB n'en est
+// que le cache. Les clés inconnues du fichier sont conservées à la réécriture.
+const REPO_SETTINGS_FILENAME = 'zettelium.json';
+
+async function readRepoSettingsFile(repo) {
+  try {
+    const handle = await repo.dirHandle.getFileHandle(REPO_SETTINGS_FILENAME);
+    const data = JSON.parse(await (await handle.getFile()).text());
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function reloadFavorites(repositoryId) {
+  const repo = State.repositories.find(r => r.id === repositoryId);
+  if (!repo || !repo.dirHandle) return;
+  const data = await readRepoSettingsFile(repo);
+  const prefix = `${repositoryId}::`;
+  if (!data || !Array.isArray(data.favorites)) {
+    if ([...State.favorites].some(k => k.startsWith(prefix))) await writeFavoritesFile(repositoryId);
+    return;
+  }
+  const fromFile = new Set(data.favorites.filter(p => typeof p === 'string').map(p => prefix + p));
+  for (const k of [...State.favorites]) {
+    if (k.startsWith(prefix) && !fromFile.has(k)) {
+      State.favorites.delete(k);
+      await Storage.deleteFavorite(k);
+    }
+  }
+  for (const k of fromFile) {
+    if (!State.favorites.has(k)) {
+      State.favorites.add(k);
+      await Storage.putFavorite(k);
+    }
+  }
+}
+
+async function reloadAllFavorites() {
+  for (const repo of State.repositories) await reloadFavorites(repo.id);
+}
+
+async function writeFavoritesFile(repositoryId) {
+  const repo = State.repositories.find(r => r.id === repositoryId);
+  if (!repo || !repo.dirHandle) return;
+  const prefix = `${repositoryId}::`;
+  const paths = [...State.favorites].filter(k => k.startsWith(prefix)).map(k => k.slice(prefix.length)).sort();
+  let existing = null;
+  try {
+    await repo.dirHandle.getFileHandle(REPO_SETTINGS_FILENAME);
+    existing = await readRepoSettingsFile(repo);
+    if (!existing) return; // fichier illisible : ne jamais l'écraser
+  } catch (_) {
+    if (!paths.length) return; // rien à écrire et pas de fichier
+  }
+  const data = Object.assign({}, existing || {}, { version: 1, favorites: paths });
+  try {
+    const handle = await repo.dirHandle.getFileHandle(REPO_SETTINGS_FILENAME, { create: true });
+    const writable = await handle.createWritable();
+    await writable.write(JSON.stringify(data, null, 2) + '\n');
+    await writable.close();
+  } catch (e) {
+    console.error('Échec de l\'écriture de zettelium.json', e);
   }
 }
 
@@ -783,6 +870,8 @@ async function rekeyFavorite(oldRepositoryId, oldPath, newRepositoryId, newPath)
   const newKey = favoriteKey(newRepositoryId, newPath);
   State.favorites.add(newKey);
   await Storage.putFavorite(newKey);
+  await writeFavoritesFile(oldRepositoryId);
+  if (newRepositoryId !== oldRepositoryId) await writeFavoritesFile(newRepositoryId);
 }
 
 async function removeFavorite(repositoryId, path) {
@@ -791,4 +880,5 @@ async function removeFavorite(repositoryId, path) {
   if (!State.favorites.has(key)) return;
   State.favorites.delete(key);
   await Storage.deleteFavorite(key);
+  await writeFavoritesFile(repositoryId);
 }

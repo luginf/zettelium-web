@@ -67,7 +67,13 @@ const Txt2TagsRegexes = (() => {
   // Commentaire HTML (markdown) tenant sur une ligne.
   const htmlCommentLine = /^\s*<!--(?:(?!-->).)*-->\s*$/;
   /** Ligne de commentaire dans la syntaxe préférée. */
-  const isCommentLine = (line, markdown) => markdown ? htmlCommentLine.test(line) : line.startsWith('%');
+  const isCommentLine = (line, markdown) => {
+    if (CustomSyntax.active()) {
+      const prefix = CustomSyntax.commentPrefix();
+      return prefix ? line.startsWith(prefix) : false;
+    }
+    return markdown ? htmlCommentLine.test(line) : line.startsWith('%');
+  };
 
   // Extension Zettelium (pas dans txt2tags d'origine) : titres markdown ATX,
   // en plus des titres txt2tags — voir CLAUDE.md, "Décisions structurantes".

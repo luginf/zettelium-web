@@ -65,6 +65,8 @@ const EditorFormatting = (() => {
 
   /** Italique : `//x//`, ou `*x*` en markdown sans confondre avec le gras `**x**`. */
   function toggleItalic(text, selStart, selEnd, markdown) {
+    const custom = CustomSyntax.active();
+    if (custom) return wrapInline(text, selStart, selEnd, custom.config.italic);
     if (!markdown) return wrapInline(text, selStart, selEnd, '//');
     let start = Math.min(selStart, selEnd);
     let end = Math.max(selStart, selEnd);
@@ -87,6 +89,11 @@ const EditorFormatting = (() => {
 
   /** Commentaire : préfixe `% `, ou `<!-- ligne -->` en markdown. */
   function toggleComment(text, selStart, selEnd, markdown) {
+    if (CustomSyntax.active()) {
+      const prefix = CustomSyntax.commentPrefix();
+      return prefix ? toggleLinePrefix(text, selStart, selEnd, prefix + ' ')
+        : { rangeStart: selStart, rangeEnd: selStart, replacement: '', cursorStart: selStart, cursorEnd: selEnd };
+    }
     if (!markdown) return toggleLinePrefix(text, selStart, selEnd, '% ');
     const start = Math.min(selStart, selEnd);
     const end = Math.max(selStart, selEnd);
@@ -115,6 +122,19 @@ const EditorFormatting = (() => {
     const lineEndSearch = text.indexOf('\n', lineStart);
     const lineEnd = lineEndSearch === -1 ? text.length : lineEndSearch;
     const line = text.slice(lineStart, lineEnd);
+
+    const custom = CustomSyntax.active();
+    if (custom) {
+      const found = custom.heading.exec(line);
+      const content = (found ? found[2] : line).trim();
+      const marker = custom.config.headingMarker.repeat(depth);
+      let customLine;
+      if (found && found[1].length === depth) customLine = content;
+      else if (custom.config.headingPrefix) customLine = `${marker} ${content}`;
+      else customLine = `${marker} ${content} ${marker}`;
+      const pos = lineStart + customLine.length;
+      return { rangeStart: lineStart, rangeEnd: lineEnd, replacement: customLine, cursorStart: pos, cursorEnd: pos };
+    }
 
     // Les regex du parseur : un marqueur mal équilibré ("== foo =") n'est pas un titre.
     const t2t = Txt2TagsRegexes.title.exec(line);

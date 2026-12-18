@@ -39,6 +39,11 @@ const Highlight = (() => {
   // Heading level for a line — txt2tags `=`/`+` titles or markdown ATX, same
   // precedence as Txt2TagsParser.matchHeading.
   function headingLevel(line, markdown) {
+    const custom = CustomSyntax.active();
+    if (custom) {
+      const c = custom.heading.exec(line);
+      return c ? c[1].length : null;
+    }
     let m = !markdown && Txt2TagsRegexes.title.exec(line);
     if (m) return m[1].length;
     m = !markdown && Txt2TagsRegexes.numtitle.exec(line);
@@ -78,7 +83,7 @@ const Highlight = (() => {
       return `<span class="hl-heading${lvCls}">${esc}</span>`;
     }
     let result = esc;
-    for (const rx of markdown ? MARKDOWN_MARKUP_REGEXES_G : MARKUP_REGEXES_G) {
+    for (const rx of (CustomSyntax.active() ? CustomSyntax.active().markupG : markdown ? MARKDOWN_MARKUP_REGEXES_G : MARKUP_REGEXES_G)) {
       rx.lastIndex = 0;
       result = result.replace(rx, m => `<span class="hl-markup">${escapeHtml(m)}</span>`);
     }

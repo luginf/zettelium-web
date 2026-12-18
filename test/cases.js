@@ -1937,3 +1937,41 @@ test('FSA.countNotes: total par dossier, sous-dossiers compris, sans backups ni 
     assert.equal(all.get(''), 5);
   });
 });
+
+// --- Balisage personnalisé (custom.js) ---------------------------------
+test('custom: single-char styles and prefix heading', () => {
+  const cfg = { bold: '*', italic: '/', underline: '_', strike: '~', mono: '`', headingMarker: '#', headingPrefix: true, comment: ';' };
+  CustomSyntax.set(cfg);
+  try {
+    const blocks = Txt2TagsParser.parse('## Titre\n\ntexte *gras* et /italique/ et ~barre~\n');
+    assert.equal(blocks[0].type, 'Heading');
+    assert.equal(blocks[0].level, 2);
+    const para = blocks.find(b => b.type === 'Paragraph');
+    const types = para.inlines.map(i => i.type);
+    assert.ok(types.includes('Bold') && types.includes('Italic') && types.includes('Strike'));
+    assert.ok(Txt2TagsRegexes.isCommentLine('; note', false));
+    assert.ok(!Txt2TagsRegexes.isCommentLine('% note', false));
+    assert.equal(Txt2TagsToc.build('# a\ntexte\n## b\n').length, 2);
+  } finally {
+    CustomSyntax.set(null);
+  }
+});
+
+test('custom: wrapped heading style and txt2tags headings ignored', () => {
+  CustomSyntax.set({ ...CustomSyntax.DEFAULTS, bold: '!!', headingMarker: '=', headingPrefix: false });
+  try {
+    assert.equal(Txt2TagsParser.parse('=== T ===\n')[0].level, 3);
+    assert.ok(Txt2TagsParser.parse('# T\n').every(b => b.type !== 'Heading'));
+  } finally {
+    CustomSyntax.set(null);
+  }
+});
+
+test('custom: invalid table disables the mode, encode/decode round-trips', () => {
+  const bad = { ...CustomSyntax.DEFAULTS, italic: '**' };
+  assert.ok(CustomSyntax.validate(bad));
+  CustomSyntax.set(bad);
+  assert.equal(CustomSyntax.active(), null);
+  const cfg = { ...CustomSyntax.DEFAULTS, bold: '!!', headingPrefix: true };
+  assert.deepEqual(CustomSyntax.decode(CustomSyntax.encode(cfg)), cfg);
+});

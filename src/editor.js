@@ -2766,10 +2766,10 @@ const Editor = (() => {
     el('ed-ctx-h1').addEventListener('click', runContextMenuAction(() => formatHeading(1)));
     el('ed-ctx-h2').addEventListener('click', runContextMenuAction(() => formatHeading(2)));
     el('ed-ctx-h3').addEventListener('click', runContextMenuAction(() => formatHeading(3)));
-    el('ed-ctx-bold').addEventListener('click', runContextMenuAction(() => formatWrap('**')));
+    el('ed-ctx-bold').addEventListener('click', runContextMenuAction(() => formatWrap(CustomSyntax.bold())));
     el('ed-ctx-italic').addEventListener('click', runContextMenuAction(formatItalic));
-    el('ed-ctx-underline').addEventListener('click', runContextMenuAction(() => formatWrap('__')));
-    el('ed-ctx-strike').addEventListener('click', runContextMenuAction(() => formatWrap(isMarkdown() ? '~~' : '--')));
+    el('ed-ctx-underline').addEventListener('click', runContextMenuAction(() => formatWrap(CustomSyntax.underline())));
+    el('ed-ctx-strike').addEventListener('click', runContextMenuAction(() => formatWrap(CustomSyntax.strike(isMarkdown()))));
     el('ed-ctx-comment').addEventListener('click', runContextMenuAction(formatComment));
     el('ed-ctx-list').addEventListener('click', runContextMenuAction(formatList));
     el('ed-ctx-checkbox').addEventListener('click', runContextMenuAction(formatChecklist));

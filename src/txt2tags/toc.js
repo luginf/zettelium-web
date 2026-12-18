@@ -17,6 +17,11 @@ const Txt2TagsToc = (() => {
   // correspondance 1 pour 1 avec les entrées de TOC exige le même critère
   // des deux côtés (piège déjà rencontré et corrigé côté Android, round 16).
   function matchHeadingEntry(line, offset, markdown) {
+    const custom = CustomSyntax.active();
+    if (custom) {
+      const c = custom.heading.exec(line);
+      return c ? { level: c[1].length, title: c[2].trim(), charOffset: offset } : null;
+    }
     let m = !markdown && Txt2TagsRegexes.title.exec(line);
     if (m) return { level: m[1].length, title: m[2].trim(), charOffset: offset };
     m = !markdown && Txt2TagsRegexes.numtitle.exec(line);

@@ -185,6 +185,7 @@ const Settings = (() => {
     syncRadioGroup('settings-image-naming', State.settings.imageNaming);
     el('settings-image-max-kb').value = State.settings.imageMaxKb;
     syncRadioGroup('settings-markup', State.settings.markupPreference);
+    syncCustomFields();
     el('settings-preview-link-titles').checked = State.settings.previewLinkTitles;
 
     el('settings-extensions-input').value = State.settings.noteExtensions;
@@ -241,6 +242,36 @@ const Settings = (() => {
 
   // Groupe de boutons radio générique (mode de thème, langue) — porté du
   // `RadioButton`/`ThemeMode.entries.forEach` d'Android.
+  // Table du balisage `custom` : champs affichés seulement quand ce mode est choisi.
+  function currentCustomConfig() {
+    const c = CustomSyntax.decode(State.settings.customSyntax);
+    for (const input of document.querySelectorAll('.settings-custom-input')) c[input.dataset.custom] = input.value.trim();
+    c.headingPrefix = el('settings-custom-heading-prefix').checked;
+    return c;
+  }
+
+  function showCustomError(config) {
+    const key = CustomSyntax.validate(config);
+    const err = el('settings-custom-error');
+    err.hidden = !key;
+    if (key) err.textContent = I18n.t(key);
+  }
+
+  function syncCustomFields() {
+    const on = State.settings.markupPreference === 'custom';
+    el('settings-custom-fields').hidden = !on;
+    const c = CustomSyntax.decode(State.settings.customSyntax);
+    for (const input of document.querySelectorAll('.settings-custom-input')) input.value = c[input.dataset.custom];
+    el('settings-custom-heading-prefix').checked = c.headingPrefix;
+    showCustomError(c);
+  }
+
+  function saveCustomFields() {
+    const c = currentCustomConfig();
+    showCustomError(c);
+    setCustomSyntax(CustomSyntax.encode(c));
+  }
+
   function syncRadioGroup(containerId, value) {
     for (const input of document.querySelectorAll(`#${containerId} input[type=radio]`)) {
       input.checked = input.value === value;
@@ -322,7 +353,9 @@ const Settings = (() => {
       MIN_DISTRACTION_MARGIN_FACTOR, MAX_DISTRACTION_MARGIN_FACTOR, DISTRACTION_MARGIN_FACTOR_STEP);
     _renderSteppers = () => { renderFontSize(); renderMarginX(); renderMarginY(); renderLineSpacing(); renderDistractionMargin(); };
     el('settings-autosave').addEventListener('change', e => setAutosaveEnabled(e.target.checked));
-    wireRadioGroup('settings-markup', value => setMarkupPreference(value));
+    wireRadioGroup('settings-markup', async value => { await setMarkupPreference(value); syncCustomFields(); });
+    for (const input of document.querySelectorAll('.settings-custom-input')) input.addEventListener('input', saveCustomFields);
+    el('settings-custom-heading-prefix').addEventListener('change', saveCustomFields);
     el('settings-tabs-enabled').addEventListener('change', e => setTabsEnabled(e.target.checked));
     el('settings-list-images').addEventListener('change', e => setImageSetting('listImages', e.target.checked));
     el('settings-editor-image-preview').addEventListener('change', e => setImageSetting('editorImagePreview', e.target.checked));

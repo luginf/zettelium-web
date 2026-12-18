@@ -30,6 +30,7 @@ const INI = (() => {
     // Sans effet dans le web (textarea) : gardé pour ne pas effacer le réglage d'Android/desktop.
     editor_image_preview:            ['editorImagePreview', 'bool'],
     markup_preference:               ['markupPreference', 'str'],
+    custom_syntax:                   ['customSyntax', 'str'],
     preview_link_titles:             ['previewLinkTitles', 'bool'],
     editor_font_family:              ['editorFontFamily', 'str'],
     editor_font_size:                ['editorFontSize', 'int'],

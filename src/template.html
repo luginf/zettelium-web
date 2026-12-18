@@ -165,6 +165,22 @@
     <div class="settings-radio-group" id="settings-markup">
       <label class="settings-radio-row"><input type="radio" name="settings-markup" value="txt2tags"> <span>txt2tags</span></label>
       <label class="settings-radio-row"><input type="radio" name="settings-markup" value="markdown"> <span>Markdown</span></label>
+      <label class="settings-radio-row"><input type="radio" name="settings-markup" value="custom"> <span data-i18n="settings.markupCustom"></span></label>
+    </div>
+    <div id="settings-custom-fields" hidden>
+      <p class="hint" data-i18n="custom.hint"></p>
+      <label class="settings-row"><span class="settings-row-info" data-i18n="custom.bold"></span><input type="text" class="settings-custom-input" data-custom="bold" size="6"></label>
+      <label class="settings-row"><span class="settings-row-info" data-i18n="custom.italic"></span><input type="text" class="settings-custom-input" data-custom="italic" size="6"></label>
+      <label class="settings-row"><span class="settings-row-info" data-i18n="custom.underline"></span><input type="text" class="settings-custom-input" data-custom="underline" size="6"></label>
+      <label class="settings-row"><span class="settings-row-info" data-i18n="custom.strike"></span><input type="text" class="settings-custom-input" data-custom="strike" size="6"></label>
+      <label class="settings-row"><span class="settings-row-info" data-i18n="custom.mono"></span><input type="text" class="settings-custom-input" data-custom="mono" size="6"></label>
+      <label class="settings-row"><span class="settings-row-info" data-i18n="custom.headingMarker"></span><input type="text" class="settings-custom-input" data-custom="headingMarker" size="6" maxlength="2"></label>
+      <label class="settings-row settings-switch-row">
+        <span class="settings-row-info"><span data-i18n="custom.headingPrefix"></span></span>
+        <span class="switch"><input type="checkbox" id="settings-custom-heading-prefix"><span class="switch-track"></span></span>
+      </label>
+      <label class="settings-row"><span class="settings-row-info" data-i18n="custom.comment"></span><input type="text" class="settings-custom-input" data-custom="comment" size="6"></label>
+      <p class="hint" id="settings-custom-error" style="color: var(--markup)" hidden></p>
     </div>
     <label class="settings-row settings-switch-row">
       <span class="settings-row-info"><span data-i18n="settings.previewLinkTitlesLabel"></span></span>

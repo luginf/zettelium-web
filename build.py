@@ -15,6 +15,7 @@ JS_ORDER = [
     'fsa.js',
     'webdav.js',
     'txt2tags/regexes.js',
+    'txt2tags/custom.js',
     'txt2tags/ast.js',
     'txt2tags/inline.js',
     'txt2tags/parser.js',

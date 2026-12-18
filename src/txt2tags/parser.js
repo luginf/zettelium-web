@@ -261,6 +261,11 @@ const Txt2TagsParser = (() => {
     }
 
     matchHeading(line) {
+      const custom = CustomSyntax.active();
+      if (custom) {
+        const c = custom.heading.exec(line);
+        return c ? Heading(c[1].length, this.inline(c[2].trim()), null, true) : null;
+      }
       let m = !this.markdown && Txt2TagsRegexes.title.exec(line);
       if (m) return Heading(m[1].length, this.inline(m[2].trim()), m[3] || null, true);
       m = !this.markdown && Txt2TagsRegexes.numtitle.exec(line);

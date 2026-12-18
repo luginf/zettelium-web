@@ -44,6 +44,7 @@ const FSA = (() => {
   function isNoteFileName(name, extensions, filterDisabled) {
     // Une image n'est jamais une note, même avec « tous les fichiers ».
     if (Attachments.isImageName(name)) return false;
+    if (name === 'zettelium.json') return false;
     if (filterDisabled) return true;
     const lower = name.toLowerCase();
     return extensions.some(ext => lower.endsWith(ext));

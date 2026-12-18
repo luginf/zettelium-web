@@ -8,6 +8,15 @@
 // (editor.js); clicking a folder row descends into it; search always
 // searches the whole repository regardless of the folder being browsed
 // (same as Android — never scoped to the current subfolder).
+// Teinte selon la dernière modification : plus récent = plus foncé.
+function noteAgeOpacity(lastModified, now = Date.now()) {
+  const days = (now - lastModified) / 86400000;
+  if (days < 1) return 1;
+  if (days <= 7) return 0.8;
+  if (days <= 30) return 0.65;
+  return 0.5;
+}
+
 const Browser = (() => {
   function el(id) { return document.getElementById(id); }
 
@@ -228,7 +237,9 @@ const Browser = (() => {
     const name = document.createElement('span');
     name.className = 'file-item-name';
     name.textContent = file.name;
+    name.style.opacity = String(noteAgeOpacity(file.lastModified));
     main.appendChild(name);
+    if (fileRepositoryId && isFavorite(fileRepositoryId, file.path)) item.classList.add('file-item-fav');
 
     if (searchTerm && file.content) {
       const excerpt = contentExcerpt(file.content, searchTerm);
@@ -714,6 +725,7 @@ const Browser = (() => {
 
   async function openActive() {
     _searchScope = 'repo'; // toujours limité au dépôt actif à l'entrée d'un dépôt (round 27a)
+    if (State.activeRepositoryId) await reloadFavorites(State.activeRepositoryId).catch(() => {});
     await rescan();
     reindexActive(); // not awaited — see reindexActive() comment
   }
@@ -742,9 +754,9 @@ const Browser = (() => {
 
   let _newNoteTarget = null; // {handle, path} — dossier où la nouvelle note sera créée
 
-  function openNewNoteDialog() {
+  function openNewNoteDialog(initialName) {
     _newNoteTarget = { handle: currentDirHandle(), path: currentDirPath() };
-    el('new-note-input').value = '';
+    el('new-note-input').value = typeof initialName === 'string' ? initialName : '';
     el('new-note-dlg').showModal();
     el('new-note-input').focus();
   }
@@ -1133,6 +1145,30 @@ const Browser = (() => {
     });
 
     el('browser-search-input').addEventListener('input', scheduleRender);
+    // Nom sans résultat : Entrée propose de créer la note (ouvrir ou créer).
+    el('browser-search-input').addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || _searchMode !== 'name') return;
+      const q = el('browser-search-input').value.trim();
+      if (q && !el('browser-list').querySelector('.file-item')) {
+        e.preventDefault();
+        openNewNoteDialog(q);
+      }
+    });
+    // Ctrl+Maj+O : recherche par nom, depuis n'importe quel écran de note ou de dépôt.
+    document.addEventListener('keydown', async e => {
+      if (!(e.ctrlKey && e.shiftKey && !e.altKey && (e.key === 'O' || e.key === 'o'))) return;
+      if (document.querySelector('dialog[open]')) return;
+      e.preventDefault();
+      if (el('browser-screen').hidden) {
+        if (el('editor-screen').hidden) return;
+        if (!(await Editor.requestClose())) return;
+        if (el('browser-screen').hidden) return;
+      }
+      document.querySelector('#browser-search-mode button[data-mode="name"]').click();
+      const input = el('browser-search-input');
+      input.focus();
+      input.select();
+    });
     el('browser-search-clear-btn').addEventListener('click', () => {
       el('browser-search-input').value = '';
       el('browser-search-input').focus();

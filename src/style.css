@@ -144,6 +144,8 @@ input[type="text"], select {
   border-left: 4px solid transparent;
 }
 .repo-item:hover, .file-item:hover { background: var(--bg-bar); }
+.file-item-fav { background: color-mix(in srgb, var(--markup) 16%, transparent); }
+.file-item-fav:hover { background: color-mix(in srgb, var(--markup) 24%, var(--bg-bar)); }
 
 .repo-item-name, .file-item-name {
   flex: 1;
