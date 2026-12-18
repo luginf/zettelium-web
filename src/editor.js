@@ -1984,6 +1984,42 @@ const Editor = (() => {
 
   // --- Renommer (menu ⋮) -------------------------------------------------------
 
+  // Taille et dernière modification du fichier sur disque.
+  async function showNoteInfo() {
+    if (!_file) return;
+    try {
+      const f = await _file.fileHandle.getFile();
+      const kb = f.size < 1024 ? `${f.size} o` : `${(f.size / 1024).toFixed(1)} Ko (${f.size} o)`;
+      alert(`${_file.name}\n\n${I18n.t('editor.infoSize', { size: kb })}\n${I18n.t('editor.infoModified', { date: new Date(f.lastModified).toLocaleString() })}`);
+    } catch (e) {
+      alert(I18n.t('editor.infoFailed', { error: e.message }));
+    }
+  }
+
+  // Supprime la note ouverte (confirmation), purge favori et index, ferme l'éditeur.
+  async function deleteCurrentNote() {
+    if (!_file || !_repo) return;
+    if (!confirm(I18n.t('browser.deleteConfirm', { name: _file.name }))) return;
+    const repo = _repo, file = _file;
+    cancelAutosave();
+    try {
+      const parentDir = await FSA.getParentDirHandle(repo.dirHandle, file.path);
+      await FSA.deleteFile(parentDir, file.name);
+    } catch (e) {
+      alert(I18n.t('browser.deleteFailed', { error: e.message }));
+      return;
+    }
+    _dirty = false;
+    await removeFavorite(repo.id, file.path);
+    await close();
+    try {
+      await Index.indexRepository(repo, { forceFull: true });
+    } catch (e) {
+      console.error('Échec de la réindexation après suppression', e);
+    }
+    Browser.rescan();
+  }
+
   function openRenameDialog() {
     if (!_file) return;
     el('rename-note-input').value = _file.name;
@@ -2456,6 +2492,8 @@ const Editor = (() => {
     el('editor-menu-goto-id').innerHTML = `${Icons.crosshair()} ${I18n.t('editor.goToId')}`;
     el('editor-menu-images').textContent = '🖼 ' + I18n.t('imageManager.menuNote');
     el('editor-menu-rename').innerHTML = `${Icons.edit()} ${I18n.t('common.rename')}`;
+    el('editor-menu-info').innerHTML = `${Icons.sliders()} ${I18n.t('editor.noteInfo')}`;
+    el('editor-menu-delete').innerHTML = `${Icons.trash()} ${I18n.t('editor.deleteNote')}`;
     el('editor-menu-backup-create').innerHTML = `${Icons.clock()} ${I18n.t('editor.createBackup')}`;
     el('editor-menu-backup-restore').innerHTML = `${Icons.restore()} ${I18n.t('editor.restoreBackup')}`;
     el('editor-menu-plugins').innerHTML = `${Icons.wrench()} ${I18n.t('editor.plugins')}`;
@@ -2551,6 +2589,8 @@ const Editor = (() => {
       if (_repo && _file) toggleFavorite(_repo.id, _file.path);
     }));
     el('editor-menu-rename').addEventListener('click', runMenuAction(openRenameDialog));
+    el('editor-menu-info').addEventListener('click', runMenuAction(showNoteInfo));
+    el('editor-menu-delete').addEventListener('click', runMenuAction(deleteCurrentNote));
     el('editor-menu-images').addEventListener('click', runMenuAction(() => {
       if (!_repo || !_file) return;
       const folder = Attachments.folderOf(_file.path);

@@ -181,6 +181,9 @@ const Settings = (() => {
     el('settings-tabs-enabled').checked = State.settings.tabsEnabled;
     el('settings-list-images').checked = State.settings.listImages;
     el('settings-editor-image-preview').checked = State.settings.editorImagePreview;
+    el('settings-age-tint').checked = State.settings.ageTint;
+    el('settings-age-days').hidden = !State.settings.ageTint;
+    for (const i of [1, 2, 3]) el('settings-age-day' + i).value = State.settings['ageDay' + i];
     syncRadioGroup('settings-image-location', State.settings.imageLocation);
     syncRadioGroup('settings-image-naming', State.settings.imageNaming);
     el('settings-image-max-kb').value = State.settings.imageMaxKb;
@@ -357,6 +360,14 @@ const Settings = (() => {
     for (const input of document.querySelectorAll('.settings-custom-input')) input.addEventListener('input', saveCustomFields);
     el('settings-custom-heading-prefix').addEventListener('change', saveCustomFields);
     el('settings-tabs-enabled').addEventListener('change', e => setTabsEnabled(e.target.checked));
+    el('settings-age-tint').addEventListener('change', e => {
+      setImageSetting('ageTint', e.target.checked);
+      el('settings-age-days').hidden = !e.target.checked;
+    });
+    for (const i of [1, 2, 3]) {
+      el('settings-age-day' + i).addEventListener('change', e =>
+        setImageSetting('ageDay' + i, Math.min(9999, Math.max(0, parseInt(e.target.value, 10) || 0))));
+    }
     el('settings-list-images').addEventListener('change', e => setImageSetting('listImages', e.target.checked));
     el('settings-editor-image-preview').addEventListener('change', e => setImageSetting('editorImagePreview', e.target.checked));
     wireRadioGroup('settings-image-location', value => setImageSetting('imageLocation', value));

@@ -9,12 +9,14 @@
 // searches the whole repository regardless of the folder being browsed
 // (same as Android — never scoped to the current subfolder).
 // Teinte selon la dernière modification : plus récent = plus foncé.
-function noteAgeOpacity(lastModified, now = Date.now()) {
+function noteAgeOpacity(lastModified, now = Date.now(), settings = State.settings) {
+  if (settings.ageTint === false) return 1;
+  const [d1, d2, d3] = [settings.ageDay1, settings.ageDay2, settings.ageDay3].map(v => Math.max(0, v ?? 0)).sort((a, b) => a - b);
   const days = (now - lastModified) / 86400000;
-  if (days < 1) return 1;
-  if (days <= 7) return 0.8;
-  if (days <= 30) return 0.65;
-  return 0.5;
+  if (days < d1) return 1;
+  if (days <= d2) return 0.65;
+  if (days <= d3) return 0.45;
+  return 0.3;
 }
 
 const Browser = (() => {
@@ -1090,6 +1092,7 @@ const Browser = (() => {
   }
 
   function init() {
+    document.addEventListener("agetint:change", () => render());
     el('browser-tags-btn').innerHTML = Icons.tag();
     wireSidebarResizer();
     refreshI18nLabels();

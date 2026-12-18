@@ -62,6 +62,22 @@
       <span class="switch"><input type="checkbox" id="settings-tabs-enabled"><span class="switch-track"></span></span>
     </label>
 
+    <label class="settings-row settings-switch-row">
+      <span class="settings-row-info"><span data-i18n="settings.ageTint"></span></span>
+      <span class="switch"><input type="checkbox" id="settings-age-tint"><span class="switch-track"></span></span>
+    </label>
+    <div id="settings-age-days">
+      <label class="settings-row"><span data-i18n="settings.ageDay1"></span>
+        <input type="number" id="settings-age-day1" min="0" max="9999" step="1">
+      </label>
+      <label class="settings-row"><span data-i18n="settings.ageDay2"></span>
+        <input type="number" id="settings-age-day2" min="0" max="9999" step="1">
+      </label>
+      <label class="settings-row"><span data-i18n="settings.ageDay3"></span>
+        <input type="number" id="settings-age-day3" min="0" max="9999" step="1">
+      </label>
+    </div>
+
     <p class="settings-section-title" data-i18n="settings.imagesSection"></p>
     <label class="settings-row settings-switch-row">
       <span class="settings-row-info"><span data-i18n="settings.listImages"></span></span>
@@ -450,6 +466,8 @@
               <button id="editor-menu-maintenance-back" class="icon-label-btn"></button>
               <hr style="margin:4px 0;border:0;border-top:1px solid currentColor;opacity:.25">
               <button id="editor-menu-rename" class="icon-label-btn"></button>
+              <button id="editor-menu-info" class="icon-label-btn"></button>
+              <button id="editor-menu-delete" class="icon-label-btn"></button>
               <button id="editor-menu-images" class="icon-label-btn"></button>
               <button id="editor-menu-backup-create" class="icon-label-btn"></button>
               <button id="editor-menu-backup-restore" class="icon-label-btn"></button>

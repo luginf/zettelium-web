@@ -27,6 +27,10 @@ const INI = (() => {
     image_location:                  ['imageLocation', 'str'],
     image_naming:                    ['imageNaming', 'str'],
     image_max_kb:                    ['imageMaxKb', 'int'],
+    age_tint:                        ['ageTint', 'bool'],
+    age_day1:                        ['ageDay1', 'int'],
+    age_day2:                        ['ageDay2', 'int'],
+    age_day3:                        ['ageDay3', 'int'],
     // Sans effet dans le web (textarea) : gardé pour ne pas effacer le réglage d'Android/desktop.
     editor_image_preview:            ['editorImagePreview', 'bool'],
     markup_preference:               ['markupPreference', 'str'],

@@ -63,6 +63,11 @@ const State = {
     imageNaming: 'original',
     imageMaxKb: 0,
     editorImagePreview: false,
+    // Teinte des notes anciennes : interrupteur et seuils en jours.
+    ageTint: true,
+    ageDay1: 7,
+    ageDay2: 30,
+    ageDay3: 180,
     // 'txt2tags' ou 'markdown' : syntaxe écrite par le menu et interprétée à l'aperçu.
     markupPreference: 'txt2tags',
     // Table du balisage `custom` (voir txt2tags/custom.js) ; '' = valeurs par défaut.
@@ -253,7 +258,7 @@ async function maybeRestoreDurableConfig(repo) {
     setLanguage(State.settings.language),
     setStartupMode(State.settings.startupMode),
     setTabsEnabled(State.settings.tabsEnabled),
-    ...['listImages', 'imageLocation', 'imageNaming', 'imageMaxKb', 'editorImagePreview'].map(k => setImageSetting(k, State.settings[k])),
+    ...['listImages', 'imageLocation', 'imageNaming', 'imageMaxKb', 'editorImagePreview', 'ageTint', 'ageDay1', 'ageDay2', 'ageDay3'].map(k => setImageSetting(k, State.settings[k])),
     setMarkupPreference(State.settings.markupPreference),
     setCustomSyntax(State.settings.customSyntax),
     setPreviewLinkTitles(State.settings.previewLinkTitles),
@@ -331,6 +336,11 @@ async function loadState() {
   State.settings.imageLocation = (await Storage.getMeta('imageLocation')) || 'note';
   State.settings.imageNaming = (await Storage.getMeta('imageNaming')) || 'original';
   State.settings.imageMaxKb = (await Storage.getMeta('imageMaxKb')) || 0;
+  State.settings.ageTint = (await Storage.getMeta('ageTint')) !== false;
+  for (const [k, d] of [['ageDay1', 7], ['ageDay2', 30], ['ageDay3', 180]]) {
+    const v = await Storage.getMeta(k);
+    State.settings[k] = Number.isInteger(v) && v >= 0 ? v : d;
+  }
   State.settings.editorImagePreview = (await Storage.getMeta('editorImagePreview')) === true;
   State.settings.markupPreference = (await Storage.getMeta('markupPreference')) || 'txt2tags';
   State.settings.customSyntax = (await Storage.getMeta('customSyntax')) || '';
@@ -624,6 +634,7 @@ async function setPreviewLinkTitles(value) {
 async function setImageSetting(key, value) {
   State.settings[key] = value;
   await Storage.setMeta(key, value);
+  if (key.startsWith('age')) document.dispatchEvent(new Event('agetint:change'));
   scheduleDurableExport();
 }
 
