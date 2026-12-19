@@ -48,6 +48,7 @@ JS_ORDER = [
     'tabs.js',
     'browser.js',
     'graph-view.js',
+    'editor-plugins.js',
     'editor.js',
     'app.js',
 ]
