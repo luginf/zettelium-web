@@ -827,8 +827,22 @@ const Browser = (() => {
       path: target.path + created.name, name: created.name,
       fileHandle: created.handle, lastModified: Date.now()
     };
+    // Greffons cochés "à la création" : contenu initial et position du curseur.
+    let template = { text: '', cursor: 0 };
     try {
-      await Index.indexNote(repo.id, file, '');
+      template = await EditorPlugins.buildNewNoteTemplate(repo, created.name.replace(/\.[^.]*$/, ''));
+      if (template.text) {
+        const writable = await created.handle.createWritable();
+        await writable.write(template.text);
+        await writable.close();
+        await Storage.setCursor(`${repo.id}::${file.path}`, template.cursor);
+      }
+    } catch (e) {
+      console.error('Échec de l\'application du modèle à la nouvelle note', e);
+      template = { text: '', cursor: 0 };
+    }
+    try {
+      await Index.indexNote(repo.id, file, template.text);
     } catch (e) {
       console.error('Échec de l\'indexation de la nouvelle note', e);
     }

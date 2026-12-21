@@ -221,11 +221,21 @@ const EditorPlugins = (() => {
           });
           item.appendChild(btn);
         }
+        const tplLabel = document.createElement('label');
+        tplLabel.className = 'plugins-item-file';
+        tplLabel.addEventListener('click', e => e.stopPropagation());
+        const tpl = document.createElement('input');
+        tpl.type = 'checkbox';
+        tpl.checked = State.settings.templatePlugins.includes(plugin.name);
+        tpl.disabled = disabled.has(plugin.name);
+        tpl.addEventListener('change', () => setPluginTemplate(plugin.name, tpl.checked));
+        tplLabel.append(tpl, ' ' + I18n.t('editor.pluginsOnCreate'));
+        item.appendChild(tplLabel);
         const box = document.createElement('input');
         box.type = 'checkbox';
         box.checked = !disabled.has(plugin.name);
         box.addEventListener('click', e => e.stopPropagation());
-        box.addEventListener('change', () => setPluginDisabled(plugin.name, !box.checked));
+        box.addEventListener('change', async () => { await setPluginDisabled(plugin.name, !box.checked); tpl.disabled = !box.checked; });
         item.appendChild(box);
         const remove = document.createElement('button');
         remove.className = 'icon-btn';
@@ -251,6 +261,34 @@ const EditorPlugins = (() => {
       }
       list.appendChild(item);
     }
+  }
+
+  // Contenu initial d'une nouvelle note : greffons cochés "à la création" (et actifs), dans l'ordre
+  // du gestionnaire, appliqués à la suite sur un texte vide ; seuls les résultats texte comptent.
+  // Indépendant de l'éditeur (la note n'est pas encore ouverte). Renvoie `{ text, cursor }`.
+  async function buildNewNoteTemplate(repo, noteName) {
+    const chosen = State.settings.templatePlugins;
+    if (chosen.length === 0) return { text: '', cursor: 0 };
+    const local = await Plugins.list(repo);
+    const globalId = State.settings.globalPluginsRepositoryId;
+    const globalRepo = globalId && globalId !== repo.id ? State.repositories.find(r => r.id === globalId) : null;
+    const remote = globalRepo ? await Plugins.list(globalRepo) : [];
+    const localNames = new Set(local.map(p => p.name));
+    const order = State.settings.pluginOrder;
+    const rank = p => { const i = order.indexOf(p.name); return i < 0 ? order.length : i; };
+    const files = [...local, ...remote.filter(p => !localNames.has(p.name))]
+      .filter(p => chosen.includes(p.name) && !State.settings.disabledPlugins.includes(p.name))
+      .sort((a, b) => rank(a) - rank(b));
+    let text = '';
+    let cursor = 0;
+    for (const plugin of files) {
+      const result = await Plugins.runAction(plugin.source, text, text.length, '', '', I18n.effectiveLanguage(), noteName);
+      if (!result || result.kind !== 'text') continue;
+      const stripped = Plugins.stripCursorMarker(result.text, result.text.length);
+      text = stripped.text;
+      cursor = Math.min(Math.max(stripped.cursor, 0), text.length);
+    }
+    return { text, cursor };
   }
 
   async function openPluginsDialog() {
@@ -371,5 +409,5 @@ const EditorPlugins = (() => {
     }
   }
 
-  return { init, openPluginsDialog, openPluginsManager, showPluginsDialog, openOnlinePlugins };
+  return { init, openPluginsDialog, openPluginsManager, showPluginsDialog, openOnlinePlugins, buildNewNoteTemplate };
 })();

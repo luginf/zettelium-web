@@ -170,6 +170,8 @@ const State = {
     // IndexedDB seul. Un greffon absent de la liste d'ordre vient après les autres, par nom.
     pluginOrder: [],
     pluginColors: {},
+    // Greffons (noms de fichier) appliqués au contenu d'une nouvelle note ; IndexedDB seul.
+    templatePlugins: [],
 
     // Recherche (nom/contenu/tag) sensible à la casse ET aux accents si `true` — par
     // défaut `false` (insensible : "depart" trouve "départ"), voir `Browser.foldForSearch`.
@@ -373,6 +375,8 @@ async function loadState() {
   if (searchAccentSensitive !== undefined) State.settings.searchAccentSensitive = searchAccentSensitive;
   if (Array.isArray(disabledPlugins)) State.settings.disabledPlugins = disabledPlugins;
   if (Array.isArray(pluginOrder)) State.settings.pluginOrder = pluginOrder;
+  const templatePlugins = await Storage.getMeta('templatePlugins');
+  if (Array.isArray(templatePlugins)) State.settings.templatePlugins = templatePlugins;
   if (pluginColors && typeof pluginColors === 'object') State.settings.pluginColors = pluginColors;
 
   // Re-verify permission on every repository without prompting — a prompt
@@ -748,6 +752,13 @@ async function setPluginDisabled(fileName, disabled) {
   await Storage.setMeta('disabledPlugins', State.settings.disabledPlugins);
 }
 
+async function setPluginTemplate(fileName, on) {
+  const current = new Set(State.settings.templatePlugins);
+  if (on) current.add(fileName); else current.delete(fileName);
+  State.settings.templatePlugins = [...current];
+  await Storage.setMeta('templatePlugins', State.settings.templatePlugins);
+}
+
 async function setPluginOrder(order) {
   State.settings.pluginOrder = order;
   await Storage.setMeta('pluginOrder', order);
@@ -764,6 +775,7 @@ async function setPluginColor(fileName, hex) {
 // Greffon retiré : ses réglages aussi, une réinstallation repart à zéro.
 async function forgetPlugin(fileName) {
   await setPluginDisabled(fileName, false);
+  await setPluginTemplate(fileName, false);
   await setPluginOrder(State.settings.pluginOrder.filter(n => n !== fileName));
   await setPluginColor(fileName, null);
 }
