@@ -1982,139 +1982,6 @@ const Editor = (() => {
     updateCaretIndicator();
   }
 
-  // --- Renommer (menu ⋮) -------------------------------------------------------
-
-  // Taille et dernière modification du fichier sur disque.
-  async function showNoteInfo() {
-    if (!_file) return;
-    try {
-      const f = await _file.fileHandle.getFile();
-      const kb = f.size < 1024 ? `${f.size} o` : `${(f.size / 1024).toFixed(1)} Ko (${f.size} o)`;
-      alert(`${_file.name}\n\n${I18n.t('editor.infoSize', { size: kb })}\n${I18n.t('editor.infoModified', { date: new Date(f.lastModified).toLocaleString() })}`);
-    } catch (e) {
-      alert(I18n.t('editor.infoFailed', { error: e.message }));
-    }
-  }
-
-  // Supprime la note ouverte (confirmation), purge favori et index, ferme l'éditeur.
-  async function deleteCurrentNote() {
-    if (!_file || !_repo) return;
-    if (!confirm(I18n.t('browser.deleteConfirm', { name: _file.name }))) return;
-    const repo = _repo, file = _file;
-    cancelAutosave();
-    try {
-      const parentDir = await FSA.getParentDirHandle(repo.dirHandle, file.path);
-      await FSA.deleteFile(parentDir, file.name);
-    } catch (e) {
-      alert(I18n.t('browser.deleteFailed', { error: e.message }));
-      return;
-    }
-    _dirty = false;
-    await removeFavorite(repo.id, file.path);
-    await close();
-    try {
-      await Index.indexRepository(repo, { forceFull: true });
-    } catch (e) {
-      console.error('Échec de la réindexation après suppression', e);
-    }
-    Browser.rescan();
-  }
-
-  function openRenameDialog() {
-    if (!_file) return;
-    el('rename-note-input').value = _file.name;
-    el('rename-note-dlg').showModal();
-    el('rename-note-input').focus();
-    el('rename-note-input').select();
-  }
-
-  // Écrit d'abord les modifications en cours (le renommage conserve le
-  // contenu sur disque mais pas les édits en mémoire — même précaution
-  // qu'Android : `EditorViewModel.renameNote`), renomme via FSA, réindexe
-  // le dépôt en entier (`forceFull`, comme Android : l'ancien chemin doit
-  // disparaître de l'index, pas seulement le nouveau apparaître) puis
-  // rouvre l'éditeur sur le fichier renommé.
-  async function confirmRename() {
-    const raw = el('rename-note-input').value.trim();
-    el('rename-note-dlg').close();
-    if (!raw || !_repo || !_file || raw === _file.name) return;
-
-    const extensions = noteExtensionsList();
-    const hasRecognisedExt = extensions.some(ext => raw.toLowerCase().endsWith(ext));
-    const newName = hasRecognisedExt ? raw : raw + (extensions[0] || '');
-
-    // Annule un éventuel autosave en attente avant de renommer — sinon il
-    // pourrait se déclencher pendant le renommage/reindex et écrire sur un
-    // baselineMtime/chemin déjà périmé (même précaution qu'Android
-    // `EditorViewModel.renameNote`).
-    cancelAutosave();
-    if (_dirty) await save();
-
-    let newHandle;
-    try {
-      const parentDir = await FSA.getParentDirHandle(_repo.dirHandle, _file.path);
-      newHandle = await FSA.renameFile(_file.fileHandle, parentDir, newName);
-    } catch (e) {
-      alert(I18n.t('common.renameFailed', { error: e.message }));
-      return;
-    }
-
-    const slash = _file.path.lastIndexOf('/');
-    const folderPrefix = slash >= 0 ? _file.path.slice(0, slash + 1) : '';
-    const newFile = { path: folderPrefix + newName, name: newName, fileHandle: newHandle, lastModified: Date.now() };
-    await rekeyFavorite(_repo.id, _file.path, _repo.id, newFile.path);
-
-    try {
-      await Index.indexRepository(_repo, { forceFull: true });
-    } catch (e) {
-      console.error('Échec de la réindexation après renommage', e);
-    }
-    await open(newFile, { tabMode: 'replace' });
-  }
-
-  // --- Sauvegardes (créer / restaurer) ----------------------------------------
-
-  async function createBackupNow() {
-    if (!_repo || !_file) return;
-    const name = await Backup.create(_repo, _file.name, ta().value);
-    alert(name ? I18n.t('editor.backupCreated', { name }) : I18n.t('editor.backupFailed'));
-  }
-
-  async function openBackupRestore() {
-    if (!_repo || !_file) return;
-    const backups = await Backup.list(_repo, _file.name);
-    const list = el('backup-restore-list');
-    list.innerHTML = '';
-    el('backup-restore-empty-hint').hidden = backups.length > 0;
-
-    for (const backup of backups) {
-      const item = document.createElement('div');
-      item.className = 'backup-restore-item';
-
-      const date = document.createElement('span');
-      date.className = 'backup-restore-date';
-      date.textContent = new Date(backup.lastModified).toLocaleString(I18n.locale());
-      item.appendChild(date);
-
-      const name = document.createElement('span');
-      name.className = 'backup-restore-name';
-      name.textContent = backup.name;
-      item.appendChild(name);
-
-      // Charge le contenu choisi comme une frappe normale (marque `dirty`,
-      // ne sauvegarde pas directement) — l'utilisateur garde la main via
-      // "Enregistrer" et les garde-fous existants, même choix qu'Android
-      // ("pas un remplacement irréversible en un tap").
-      item.addEventListener('click', async () => {
-        el('backup-restore-dlg').close();
-        const content = await FSA.readFileText(backup.fileHandle);
-        replaceAllContent(content);
-      });
-      list.appendChild(item);
-    }
-    el('backup-restore-dlg').showModal();
-  }
-
   // Libellés construits avec une icône — pas couverts par le sweep
   // `data-i18n` générique (statique) ; rappelés à l'init et sur
   // l'évènement `i18n:apply` (changement de langue en direct, voir i18n.js).
@@ -2169,6 +2036,11 @@ const Editor = (() => {
   function init() {
     EditorPlugins.init({
       repo: () => _repo, file: () => _file, applyFormattingResult, renameImages, close,
+    });
+    EditorNoteOps.init({
+      repo: () => _repo, file: () => _file, content: () => ta().value,
+      isDirty: () => _dirty, setDirty: v => { _dirty = v; },
+      cancelAutosave, save, close, open, replaceAllContent,
     });
     ta().addEventListener('keyup', scheduleCursorSave);
     ta().addEventListener('click', scheduleCursorSave);
@@ -2231,9 +2103,9 @@ const Editor = (() => {
     el('editor-menu-favorite').addEventListener('click', runMenuAction(() => {
       if (_repo && _file) toggleFavorite(_repo.id, _file.path);
     }));
-    el('editor-menu-rename').addEventListener('click', runMenuAction(openRenameDialog));
-    el('editor-menu-info').addEventListener('click', runMenuAction(showNoteInfo));
-    el('editor-menu-delete').addEventListener('click', runMenuAction(deleteCurrentNote));
+    el('editor-menu-rename').addEventListener('click', runMenuAction(EditorNoteOps.openRenameDialog));
+    el('editor-menu-info').addEventListener('click', runMenuAction(EditorNoteOps.showNoteInfo));
+    el('editor-menu-delete').addEventListener('click', runMenuAction(EditorNoteOps.deleteCurrentNote));
     el('editor-menu-images').addEventListener('click', runMenuAction(() => {
       if (!_repo || !_file) return;
       const folder = Attachments.folderOf(_file.path);
@@ -2252,8 +2124,8 @@ const Editor = (() => {
         onChanged: () => Browser.rescan(),
       });
     }));
-    el('editor-menu-backup-create').addEventListener('click', runMenuAction(createBackupNow));
-    el('editor-menu-backup-restore').addEventListener('click', runMenuAction(openBackupRestore));
+    el('editor-menu-backup-create').addEventListener('click', runMenuAction(EditorNoteOps.createBackupNow));
+    el('editor-menu-backup-restore').addEventListener('click', runMenuAction(EditorNoteOps.openBackupRestore));
     el('editor-menu-plugins').addEventListener('click', runMenuAction(EditorPlugins.openPluginsDialog));
     el('editor-menu-image').addEventListener('click', runMenuAction(insertImage));
     el('editor-menu-encrypt').addEventListener('click', runMenuAction(openEncryptDialog));
@@ -2478,7 +2350,7 @@ const Editor = (() => {
     el('toc-close').addEventListener('click', () => el('toc-dlg').close());
 
     el('rename-note-cancel').addEventListener('click', () => el('rename-note-dlg').close());
-    el('rename-note-confirm').addEventListener('click', confirmRename);
+    el('rename-note-confirm').addEventListener('click', EditorNoteOps.confirmRename);
     el('backup-restore-close').addEventListener('click', () => el('backup-restore-dlg').close());
     el('plugins-close').addEventListener('click', () => el('plugins-dlg').close());
     el('plugin-choice-close').addEventListener('click', () => el('plugin-choice-dlg').close());
