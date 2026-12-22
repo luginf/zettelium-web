@@ -557,8 +557,9 @@ const EditorPlugins = (() => {
       } else if (PluginCatalog.updateAvailable(local.source, plugin.source)) {
         button.textContent = I18n.t('editor.pluginsOnlineUpdate');
         button.addEventListener('click', async () => {
-          const v = PluginCatalog.version(plugin.source);
-          if (!confirm(I18n.t('editor.pluginsUpdateConfirm', { file: plugin.fileName, version: v ? ` (${v})` : '' }))) return;
+          const v = PluginCatalog.version(plugin.source) || '?';
+          const old = PluginCatalog.version(local.source) || '?';
+          if (!confirm(I18n.t('editor.pluginsUpdateConfirm', { file: plugin.fileName, version: v, old }))) return;
           say(null);
           try {
             if (await FSA.requestPermission(local.file.dirHandle) !== 'granted') throw new Error('permission');
