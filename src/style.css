@@ -740,7 +740,7 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
    un bloc réellement visible même fermé (round 19bis, bug découvert via le
    panneau de fichiers épinglé : body en `flex-row` en a fait un item de
    la ligne au lieu d'un bloc poussé hors écran par le flux normal). */
-#zklink-picker-dlg[open], #backlinks-dlg[open], #graph-dlg[open], #toc-dlg[open], #backup-restore-dlg[open], #tag-browser-dlg[open], #repo-color-dlg[open], #plugin-choice-dlg[open], #plugin-display-dlg[open], #plugin-html-dlg[open], #plugins-dlg[open], #plugin-online-dlg[open], #tag-picker-dlg[open] { width: min(420px, 92vw); max-height: 70vh; display: flex; flex-direction: column; }
+#zklink-picker-dlg[open], #backlinks-dlg[open], #graph-dlg[open], #toc-dlg[open], #backup-restore-dlg[open], #tag-browser-dlg[open], #repo-color-dlg[open], #plugin-choice-dlg[open], #plugin-display-dlg[open], #plugin-html-dlg[open], #plugins-dlg[open], #plugin-online-dlg[open], #plugin-list-dlg[open], #plugin-options-dlg[open], #tag-picker-dlg[open] { width: min(420px, 92vw); max-height: 70vh; display: flex; flex-direction: column; }
 #zklink-picker-header, #backlinks-header, #graph-header, #toc-header, #backup-restore-header, #rename-note-header, #tag-browser-header, #repo-color-header, #plugin-choice-header, #plugin-display-header, #plugin-html-header, #plugins-header, #plugin-online-header, #tag-picker-header {
   display: flex;
   align-items: center;
@@ -946,6 +946,20 @@ body.sticky-workspace-active #file-list-sidebar-resizer {
 .plugins-item-file { color: var(--fg-bar); font-size: 0.8em; }
 #plugin-html-dlg[open] { width: min(900px, 96vw); height: 85vh; max-height: 90vh; }
 #plugin-html-frame { flex: 1; border: 0; background: #fff; width: 100%; }
+#plugin-options-dlg[open] { width: min(560px, 94vw); }
+.plugins-header-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--bg-bar); flex-shrink: 0; }
+#plugins-lists-btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 12px 0; flex-shrink: 0; }
+#plugins-lists-btns[hidden] { display: none; }
+#plugin-list-hint { margin: 8px 12px; }
+#plugin-list-items { overflow-y: auto; flex: 1; }
+#plugin-list-items .plugins-item { display: flex; align-items: center; gap: 8px; padding: 8px 16px; }
+.plugin-list-add { display: flex; gap: 8px; padding: 8px 12px; flex-shrink: 0; }
+.plugin-list-add select { flex: 1; min-width: 0; }
+#plugin-options-form { overflow-y: auto; flex: 1; padding: 8px 12px; }
+.plugin-option { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.plugin-option textarea { min-height: 140px; font-family: monospace; width: 100%; box-sizing: border-box; }
+.plugin-option input[type=text], .plugin-option select { width: 100%; box-sizing: border-box; }
+.plugin-option-bool { flex-direction: row; align-items: center; }
 #plugin-html-dlg.fullscreen[open] { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; }
 
 #help-dlg { width: min(46rem, 94vw); height: 85vh; padding: 0; }

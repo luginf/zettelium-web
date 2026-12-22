@@ -85,6 +85,55 @@ const Plugins = (() => {
       });
   }
 
+  /** `Plugin.options` nettoyé en `[{key, label, type, default, choices}]` (types `text`, `longtext`,
+   *  `bool`, `choice` ; vide si absent/invalide). Injectée dans le Worker, donc autonome. */
+  function normalizeOptions(options, lang) {
+    if (!Array.isArray(options)) return [];
+    var loc = function (v, l) {
+      if (v && typeof v === 'object') {
+        var r = v[l] != null ? v[l] : v.en;
+        if (r == null) for (var k in v) { r = v[k]; break; }
+        return r;
+      }
+      return v;
+    };
+    var out = [];
+    options.forEach(function (o) {
+      if (!o || typeof o.key !== 'string' || !o.key) return;
+      var type = ['text', 'longtext', 'bool', 'choice'].indexOf(o.type) >= 0 ? o.type : 'text';
+      var label = loc(o.label, lang);
+      var choices = [];
+      if (type === 'choice' && Array.isArray(o.choices)) {
+        o.choices.forEach(function (c) {
+          if (c == null) return;
+          var id = typeof c === 'object' ? c.id : c;
+          if (id == null) return;
+          var cl = typeof c === 'object' ? loc(c.label, lang) : c;
+          choices.push({ id: String(id), label: String(cl == null ? id : cl) });
+        });
+        if (!choices.length) type = 'text';
+      }
+      var def = o.default;
+      if (type === 'bool') def = !!def;
+      else if (type === 'choice') def = choices.some(function (c) { return c.id === String(def); }) ? String(def) : choices[0].id;
+      else def = def == null ? '' : String(def);
+      out.push({ key: o.key, label: String(label == null ? o.key : label), type: type, default: def, choices: choices });
+    });
+    return out;
+  }
+
+  /** Valeurs effectives des options : celles enregistrées (`saved`), sinon la valeur par défaut. */
+  function resolveOptions(declared, saved) {
+    var out = {};
+    declared.forEach(function (o) {
+      var v = saved && saved[o.key];
+      if (o.type === 'bool') out[o.key] = typeof v === 'boolean' ? v : o.default;
+      else if (o.type === 'choice') out[o.key] = o.choices.some(function (c) { return c.id === v; }) ? v : o.default;
+      else out[o.key] = typeof v === 'string' ? v : o.default;
+    });
+    return out;
+  }
+
   /** Retire `CURSOR_MARKER` de `result` s'il est présent (seule la première occurrence
    *  compte) et calcule la position de curseur correspondante ; sinon renvoie
    *  `{text: result, cursor: fallbackCursor}` inchangé. */
@@ -136,13 +185,16 @@ const Plugins = (() => {
   // Worker non gérée.
   const WORKER_BODY = `
     var normalizeResult = ${normalizeResult.toString()};
+    var normalizeOptions = ${normalizeOptions.toString()};
+    var resolveOptions = ${resolveOptions.toString()};
     self.onmessage = function (e) {
       var d = e.data;
       var result = null;
       try {
         (0, eval)(d.source);
         if (typeof Plugin !== 'undefined' && typeof Plugin.action === 'function') {
-          result = normalizeResult(Plugin.action(d.text, d.cursor, d.selection, d.choice, d.lang, d.noteName));
+          var options = resolveOptions(normalizeOptions(Plugin.options, d.lang), d.options);
+          result = normalizeResult(Plugin.action(d.text, d.cursor, d.selection, d.choice, d.lang, d.noteName, options));
         }
       } catch (err) {
         result = null;
@@ -217,8 +269,8 @@ const Plugins = (() => {
    * `Plugin`/`Plugin.action` absent, ou délai dépassé — un greffon qui boucle indéfiniment ne
    * doit pas bloquer l'éditeur).
    */
-  async function runAction(source, text, cursor, selection = '', choice = '', lang = 'en', noteName = '') {
-    const reply = await sandbox(WORKER_BODY, { source, text, cursor, selection, choice, lang, noteName });
+  async function runAction(source, text, cursor, selection = '', choice = '', lang = 'en', noteName = '', options = {}) {
+    const reply = await sandbox(WORKER_BODY, { source, text, cursor, selection, choice, lang, noteName, options });
     return reply ? sanitizeResult(reply.result) : null;
   }
 
@@ -228,8 +280,9 @@ const Plugins = (() => {
   // `PluginHost.readName`). `{name: null, choices: []}` si absent/invalide/délai dépassé.
   const METADATA_WORKER_BODY = `
     var normalizeChoices = ${normalizeChoices.toString()};
+    var normalizeOptions = ${normalizeOptions.toString()};
     self.onmessage = function (e) {
-      var name = null, choices = [], description = null;
+      var name = null, choices = [], description = null, options = [];
       try {
         (0, eval)(e.data.source);
         if (typeof Plugin !== 'undefined') {
@@ -237,6 +290,7 @@ const Plugins = (() => {
           var n = normalizeChoices([{ id: 'n', label: Plugin.name }], e.data.lang)[0].label;
           if (Plugin.name != null) name = n;
           choices = normalizeChoices(Plugin.choices, e.data.lang);
+          options = normalizeOptions(Plugin.options, e.data.lang);
           if (Plugin.description != null) {
             description = normalizeChoices([{ id: 'd', label: Plugin.description }], e.data.lang)[0].label;
           }
@@ -245,15 +299,17 @@ const Plugins = (() => {
         name = null;
         choices = [];
         description = null;
+        options = [];
       }
-      self.postMessage({ name: name, choices: choices, description: description });
+      self.postMessage({ name: name, choices: choices, description: description, options: options });
     };
   `;
 
   async function readMetadata(source, lang = 'en') {
     const reply = await sandbox(METADATA_WORKER_BODY, { source, lang }) || {};
     const clean = value => (typeof value === 'string' && value.trim()) || null;
-    return { name: clean(reply.name), choices: normalizeChoices(reply.choices, lang), description: clean(reply.description) };
+    return { name: clean(reply.name), choices: normalizeChoices(reply.choices, lang), description: clean(reply.description),
+      options: normalizeOptions(reply.options, lang) };
   }
 
   /** Page complète d'un greffon `html` : le corps fourni par le greffon est enveloppé dans un
@@ -300,5 +356,5 @@ const Plugins = (() => {
     });
   }
 
-  return { freeNoteName, list, runAction, readMetadata, drawDisplay, htmlDocument, normalizeResult, sanitizeResult, normalizeChoices, stripCursorMarker };
+  return { freeNoteName, list, runAction, readMetadata, drawDisplay, htmlDocument, normalizeResult, sanitizeResult, normalizeChoices, normalizeOptions, resolveOptions, stripCursorMarker };
 })();

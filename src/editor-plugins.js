@@ -9,7 +9,7 @@ const EditorPlugins = (() => {
   const el  = id => document.getElementById(id);
   let host = null;
 
-  function init(editorHost) { host = editorHost; }
+  function init(editorHost) { host = editorHost; bindLists(); }
 
   // --- Greffons JS (voir ~/src/zettelium/zettelium-plugins/CLAUDE.md, première version) ---
 
@@ -115,8 +115,9 @@ const EditorPlugins = (() => {
       choice = await askPluginChoice(plugin.displayName, plugin.choices);
       if (choice === null) return;
     }
+    const saved = (await PluginSettings.read(host.repo())).options[plugin.name] || {};
     const result = await Plugins.runAction(plugin.source, input.value, cursor, selection, choice, I18n.effectiveLanguage(),
-      host.file().name.replace(/\.[^.]*$/, ''));
+      host.file().name.replace(/\.[^.]*$/, ''), saved);
     if (result === null) {
       alert(I18n.t('editor.pluginFailed'));
       return;
@@ -174,6 +175,7 @@ const EditorPlugins = (() => {
     el('plugins-subtitle').hidden = !_pluginCtx.subtitle;
     el('plugins-subtitle').textContent = _pluginCtx.subtitle || '';
     el('plugins-online-btn').hidden = !(manage || plugins.length === 0);
+    el('plugins-lists-btns').hidden = !manage;
     el('plugins-empty-hint').hidden = plugins.length > 0;
     el('plugins-all-disabled-hint').hidden = !(plugins.length > 0 && visible.length === 0);
 
@@ -221,21 +223,18 @@ const EditorPlugins = (() => {
           });
           item.appendChild(btn);
         }
-        const tplLabel = document.createElement('label');
-        tplLabel.className = 'plugins-item-file';
-        tplLabel.addEventListener('click', e => e.stopPropagation());
-        const tpl = document.createElement('input');
-        tpl.type = 'checkbox';
-        tpl.checked = State.settings.templatePlugins.includes(plugin.name);
-        tpl.disabled = disabled.has(plugin.name);
-        tpl.addEventListener('change', () => setPluginTemplate(plugin.name, tpl.checked));
-        tplLabel.append(tpl, ' ' + I18n.t('editor.pluginsOnCreate'));
-        item.appendChild(tplLabel);
+        if (plugin.options.length > 0) {
+          const opt = document.createElement('button');
+          opt.className = 'icon-btn';
+          opt.textContent = I18n.t('editor.pluginsOptions');
+          opt.addEventListener('click', e => { e.stopPropagation(); openPluginOptions(plugin); });
+          item.appendChild(opt);
+        }
         const box = document.createElement('input');
         box.type = 'checkbox';
         box.checked = !disabled.has(plugin.name);
         box.addEventListener('click', e => e.stopPropagation());
-        box.addEventListener('change', async () => { await setPluginDisabled(plugin.name, !box.checked); tpl.disabled = !box.checked; });
+        box.addEventListener('change', () => setPluginDisabled(plugin.name, !box.checked));
         item.appendChild(box);
         const remove = document.createElement('button');
         remove.className = 'icon-btn';
@@ -248,6 +247,7 @@ const EditorPlugins = (() => {
             if (await FSA.requestPermission(plugin.dirHandle) !== 'granted') throw new Error('permission');
             await plugin.dirHandle.removeEntry(plugin.name);
             await forgetPlugin(plugin.name);
+            await PluginSettings.forget(_pluginCtx.repo, plugin.name);
           } catch (err) {
             console.error(err);
             alert(I18n.t('editor.pluginsRemoveFailed'));
@@ -263,26 +263,32 @@ const EditorPlugins = (() => {
     }
   }
 
-  // Contenu initial d'une nouvelle note : greffons cochés "à la création" (et actifs), dans l'ordre
-  // du gestionnaire, appliqués à la suite sur un texte vide ; seuls les résultats texte comptent.
-  // Indépendant de l'éditeur (la note n'est pas encore ouverte). Renvoie `{ text, cursor }`.
-  async function buildNewNoteTemplate(repo, noteName) {
-    const chosen = State.settings.templatePlugins;
-    if (chosen.length === 0) return { text: '', cursor: 0 };
-    const local = await Plugins.list(repo);
+  // Greffons du dépôt `base` puis du dépôt partagé (`base` prioritaire en cas de nom identique).
+  async function pluginFilesFor(base) {
+    const local = base && base.permission !== 'denied' ? await Plugins.list(base).catch(() => []) : [];
     const globalId = State.settings.globalPluginsRepositoryId;
-    const globalRepo = globalId && globalId !== repo.id ? State.repositories.find(r => r.id === globalId) : null;
-    const remote = globalRepo ? await Plugins.list(globalRepo) : [];
-    const localNames = new Set(local.map(p => p.name));
-    const order = State.settings.pluginOrder;
-    const rank = p => { const i = order.indexOf(p.name); return i < 0 ? order.length : i; };
-    const files = [...local, ...remote.filter(p => !localNames.has(p.name))]
-      .filter(p => chosen.includes(p.name) && !State.settings.disabledPlugins.includes(p.name))
-      .sort((a, b) => rank(a) - rank(b));
+    const globalRepo = globalId && (!base || globalId !== base.id) ? State.repositories.find(r => r.id === globalId) : null;
+    const remote = globalRepo ? await Plugins.list(globalRepo).catch(() => []) : [];
+    const names = new Set(local.map(p => p.name));
+    return [...local, ...remote.filter(p => !names.has(p.name))];
+  }
+
+  // Contenu initial d'une nouvelle note : greffons de la liste "à la création" (zettelium.json),
+  // dans l'ordre de cette liste, actifs seulement, appliqués à la suite sur un texte vide ; seuls
+  // les résultats texte comptent. Indépendant de l'éditeur (la note n'est pas encore ouverte).
+  // Renvoie `{ text, cursor }`.
+  async function buildNewNoteTemplate(repo, noteName) {
+    const settings = await PluginSettings.read(repo);
+    if (settings.onCreate.length === 0) return { text: '', cursor: 0 };
+    const files = await pluginFilesFor(repo);
     let text = '';
     let cursor = 0;
-    for (const plugin of files) {
-      const result = await Plugins.runAction(plugin.source, text, text.length, '', '', I18n.effectiveLanguage(), noteName);
+    for (const name of settings.onCreate) {
+      const plugin = files.find(p => p.name === name);
+      if (!plugin || State.settings.disabledPlugins.includes(name)) continue;
+      const source = await FSA.readFileText(plugin.fileHandle);
+      const result = await Plugins.runAction(source, text, text.length, '', '', I18n.effectiveLanguage(), noteName,
+        settings.options[name] || {});
       if (!result || result.kind !== 'text') continue;
       const stripped = Plugins.stripCursorMarker(result.text, result.text.length);
       text = stripped.text;
@@ -291,17 +297,177 @@ const EditorPlugins = (() => {
     return { text, cursor };
   }
 
+  // Greffons de la liste "au démarrage" : lancés dans l'ordre, sans note ; message, image, page
+  // et minuteur sont affichés, le reste est ignoré. Silencieux si le dépôt n'est pas autorisé.
+  async function runStartupPlugins() {
+    const shared = State.repositories.find(r => r.id === State.settings.globalPluginsRepositoryId);
+    const lastId = await Storage.getMeta('lastRepo').catch(() => null);
+    const base = shared || State.repositories.find(r => r.id === lastId);
+    if (!base || base.permission !== 'granted') return;
+    const settings = await PluginSettings.read(base);
+    if (settings.startup.length === 0) return;
+    const last = State.repositories.find(r => r.id === lastId);
+    const files = await pluginFilesFor(last && last.permission === 'granted' ? last : null);
+    const closed = id => new Promise(resolve => el(id).addEventListener('close', resolve, { once: true }));
+    for (const name of settings.startup) {
+      const plugin = files.find(p => p.name === name);
+      if (!plugin || State.settings.disabledPlugins.includes(name)) continue;
+      const source = await FSA.readFileText(plugin.fileHandle);
+      const result = await Plugins.runAction(source, '', 0, '', '', I18n.effectiveLanguage(), '', settings.options[name] || {});
+      if (!result) continue;
+      if (result.kind === 'message') alert(result.text);
+      else if (result.kind === 'timer') PluginTimer.start(result);
+      else if (result.kind === 'display') { showPluginDisplay(result); await closed('plugin-display-dlg'); }
+      else if (result.kind === 'html') { showPluginHtml(result); await closed('plugin-html-dlg'); }
+    }
+  }
+
+  // --- Listes ordonnées (démarrage / création) et options, dans zettelium.json ---
+
+  let _plugins = [];
+  let _settings = null;
+
+  // Écrit les réglages dans le dépôt maison (autorisation d'écriture demandée au besoin).
+  async function saveSettings() {
+    const home = PluginSettings.homeRepo(_pluginCtx.repo);
+    let ok = false;
+    try {
+      ok = home && await FSA.requestPermission(home.dirHandle) === 'granted' && await PluginSettings.write(_pluginCtx.repo, _settings);
+    } catch (e) { console.error(e); }
+    if (!ok) alert(I18n.t('editor.pluginsSettingsFailed'));
+    return ok;
+  }
+
+  function openPluginList(kind) {
+    const dlg = el('plugin-list-dlg');
+    el('plugin-list-title').textContent = I18n.t(kind === 'startup' ? 'editor.pluginsStartup' : 'editor.pluginsOnCreateList');
+    el('plugin-list-hint').textContent = I18n.t(kind === 'startup' ? 'editor.pluginsStartupHint' : 'editor.pluginsOnCreateHint');
+    const nameOf = file => (_plugins.find(p => p.name === file) || { displayName: file }).displayName;
+    const render = () => {
+      const names = _settings[kind];
+      const list = el('plugin-list-items');
+      list.innerHTML = '';
+      if (names.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'hint';
+        empty.textContent = I18n.t('editor.pluginsListEmpty');
+        list.appendChild(empty);
+      }
+      names.forEach((file, index) => {
+        const item = document.createElement('div');
+        item.className = 'plugins-item';
+        const label = document.createElement('span');
+        label.className = 'plugins-item-name';
+        label.textContent = `${index + 1}. ${nameOf(file)}`;
+        item.appendChild(label);
+        const change = async mutate => {
+          const before = [...names];
+          mutate(names);
+          if (!await saveSettings()) _settings[kind] = before;
+          render();
+        };
+        for (const [delta, glyph] of [[-1, '↑'], [1, '↓']]) {
+          const btn = document.createElement('button');
+          btn.className = 'icon-btn';
+          btn.textContent = glyph;
+          btn.addEventListener('click', () => change(arr => {
+            const to = index + delta;
+            if (to >= 0 && to < arr.length) [arr[index], arr[to]] = [arr[to], arr[index]];
+          }));
+          item.appendChild(btn);
+        }
+        const remove = document.createElement('button');
+        remove.className = 'icon-btn';
+        remove.innerHTML = Icons.trash();
+        remove.title = I18n.t('editor.pluginsRemove');
+        remove.addEventListener('click', () => change(arr => arr.splice(index, 1)));
+        item.appendChild(remove);
+        list.appendChild(item);
+      });
+      const select = el('plugin-list-select');
+      select.innerHTML = '';
+      for (const p of _plugins) {
+        if (names.includes(p.name)) continue;
+        const option = document.createElement('option');
+        option.value = p.name;
+        option.textContent = p.displayName;
+        select.appendChild(option);
+      }
+      el('plugin-list-add').disabled = !select.options.length;
+    };
+    el('plugin-list-add').onclick = async () => {
+      const value = el('plugin-list-select').value;
+      if (!value) return;
+      _settings[kind].push(value);
+      if (!await saveSettings()) _settings[kind].pop();
+      render();
+    };
+    render();
+    dlg.showModal();
+  }
+
+  function openPluginOptions(plugin) {
+    const dlg = el('plugin-options-dlg');
+    el('plugin-options-title').textContent = I18n.t('editor.pluginsOptionsTitle', { name: plugin.displayName });
+    const values = Plugins.resolveOptions(plugin.options, _settings.options[plugin.name]);
+    const form = el('plugin-options-form');
+    form.innerHTML = '';
+    const readers = [];
+    for (const opt of plugin.options) {
+      const row = document.createElement('label');
+      row.className = 'plugin-option';
+      const caption = document.createElement('span');
+      caption.textContent = opt.label;
+      let input;
+      if (opt.type === 'longtext') {
+        input = document.createElement('textarea');
+        input.value = values[opt.key];
+        readers.push(() => [opt.key, input.value]);
+      } else if (opt.type === 'bool') {
+        row.classList.add('plugin-option-bool');
+        input = document.createElement('input');
+        input.type = 'checkbox';
+        input.checked = values[opt.key];
+        readers.push(() => [opt.key, input.checked]);
+      } else if (opt.type === 'choice') {
+        input = document.createElement('select');
+        for (const c of opt.choices) {
+          const o = document.createElement('option');
+          o.value = c.id;
+          o.textContent = c.label;
+          input.appendChild(o);
+        }
+        input.value = values[opt.key];
+        readers.push(() => [opt.key, input.value]);
+      } else {
+        input = document.createElement('input');
+        input.type = 'text';
+        input.value = values[opt.key];
+        readers.push(() => [opt.key, input.value]);
+      }
+      if (opt.type === 'bool') row.append(input, caption); else row.append(caption, input);
+      form.appendChild(row);
+    }
+    el('plugin-options-save').onclick = async () => {
+      const previous = _settings.options[plugin.name];
+      _settings.options[plugin.name] = Object.fromEntries(readers.map(r => r()));
+      if (await saveSettings()) dlg.close();
+      else _settings.options[plugin.name] = previous;
+    };
+    dlg.showModal();
+  }
+
   async function openPluginsDialog() {
     if (!host.repo()) return;
     const shared = State.repositories.find(r => r.id === State.settings.globalPluginsRepositoryId);
-    _pluginCtx = { collect: collectPluginFiles, installRepo: shared || host.repo(), manageOnly: false, subtitle: null };
+    _pluginCtx = { repo: host.repo(), collect: collectPluginFiles, installRepo: shared || host.repo(), manageOnly: false, subtitle: null };
     await showPluginsDialog(false);
   }
 
   /** Réglages : greffons d'un seul dépôt, en mode gestion. À appeler pendant un geste (autorisation). */
   async function openPluginsManager(repo) {
     if (await FSA.requestPermission(repo.dirHandle) !== 'granted') return;
-    _pluginCtx = { collect: () => Plugins.list(repo), installRepo: repo, manageOnly: true,
+    _pluginCtx = { repo, collect: () => Plugins.list(repo), installRepo: repo, manageOnly: true,
       subtitle: I18n.t('editor.pluginsRepository', { name: repo.name }) };
     await showPluginsDialog(true);
   }
@@ -313,9 +479,11 @@ const EditorPlugins = (() => {
     // absent/invalide - même repli qu'Android (`PluginHost.readName`).
     const plugins = await Promise.all(files.map(async file => {
       const source = await FSA.readFileText(file.fileHandle);
-      const { name, choices } = await Plugins.readMetadata(source, I18n.effectiveLanguage());
-      return { ...file, source, choices, displayName: name || file.name };
+      const { name, choices, options } = await Plugins.readMetadata(source, I18n.effectiveLanguage());
+      return { ...file, source, choices, options, displayName: name || file.name };
     }));
+    _plugins = plugins;
+    _settings = await PluginSettings.read(_pluginCtx.repo);
     let manage = startManaging || _pluginCtx.manageOnly;
     renderPluginsList(plugins, manage);
     el('plugins-manage-btn').onclick = () => {
@@ -409,5 +577,12 @@ const EditorPlugins = (() => {
     }
   }
 
-  return { init, openPluginsDialog, openPluginsManager, showPluginsDialog, openOnlinePlugins, buildNewNoteTemplate };
+  function bindLists() {
+    el('plugins-startup-btn').addEventListener('click', () => openPluginList('startup'));
+    el('plugins-oncreate-btn').addEventListener('click', () => openPluginList('onCreate'));
+    el('plugin-list-close').addEventListener('click', () => el('plugin-list-dlg').close());
+    el('plugin-options-close').addEventListener('click', () => el('plugin-options-dlg').close());
+  }
+
+  return { init, bindLists, openPluginsDialog, openPluginsManager, showPluginsDialog, openOnlinePlugins, buildNewNoteTemplate, runStartupPlugins };
 })();

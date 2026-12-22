@@ -32,6 +32,7 @@ JS_ORDER = [
     'ini.js',
     'preview-style.js',
     'state.js',
+    'plugin-settings.js',
     'attachments.js',
     'images.js',
     'image-manager.js',

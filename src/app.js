@@ -151,6 +151,7 @@ async function init() {
   Editor.init();
   PluginTimer.init(text => Editor.insertText(text));
   await Repositories.restoreLastNote();
+  EditorPlugins.runStartupPlugins().catch(e => console.error('Greffons de démarrage', e));
 
   // Réévalue le thème si l'OS change de mode clair/sombre pendant que l'app
   // est ouverte — seulement pertinent en mode 'system' (voir resolveDarkMode).

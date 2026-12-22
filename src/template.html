@@ -671,7 +671,37 @@
   <p id="plugins-empty-hint" class="hint" data-i18n="editor.pluginsEmptyHint" hidden></p>
   <p id="plugins-all-disabled-hint" class="hint" data-i18n="editor.pluginsAllDisabled" hidden></p>
   <div id="plugins-list"></div>
+  <div id="plugins-lists-btns" hidden>
+    <button id="plugins-startup-btn" data-i18n="editor.pluginsStartup"></button>
+    <button id="plugins-oncreate-btn" data-i18n="editor.pluginsOnCreateList"></button>
+  </div>
   <button id="plugins-online-btn" data-i18n="editor.pluginsSearchOnline" hidden></button>
+</dialog>
+
+<!-- Liste ordonnée de greffons (au démarrage / à la création d'une note) -->
+<dialog id="plugin-list-dlg">
+  <div class="plugins-header-row">
+    <span id="plugin-list-title"></span>
+    <button id="plugin-list-close" data-i18n-title="common.close">✕</button>
+  </div>
+  <p id="plugin-list-hint" class="hint"></p>
+  <div id="plugin-list-items"></div>
+  <div class="plugin-list-add">
+    <select id="plugin-list-select"></select>
+    <button id="plugin-list-add" data-i18n="editor.pluginsListAdd"></button>
+  </div>
+</dialog>
+
+<!-- Options déclarées par un greffon (Plugin.options) -->
+<dialog id="plugin-options-dlg">
+  <div class="plugins-header-row">
+    <span id="plugin-options-title"></span>
+    <button id="plugin-options-close" data-i18n-title="common.close">✕</button>
+  </div>
+  <div id="plugin-options-form"></div>
+  <div class="plugin-list-add">
+    <button id="plugin-options-save" data-i18n="common.save"></button>
+  </div>
 </dialog>
 
 <!-- Greffons publiés en ligne (plugin-catalog.js) -->
