@@ -3107,3 +3107,17 @@ Compteur discret à droite de chaque dépôt (liste des dépôts) et de chaque s
 - **Menu Maintenance** : « Informations » (taille, dernière modification) et « Supprimer la note » (confirmation, retrait des favoris/index/onglets, fermeture de l'éditeur).
 - Non vérifié à l'écran ni sur un vrai Nextcloud pour la synchro des favoris.
 - Fichiers : `src/txt2tags/custom.js` (ajouté à `build.py` et `test/run.js`), `noteAgeOpacity` (`src/browser.js`, réglages `State.settings.ageTint/ageDay1..3`, événement `agetint:change`), `Editor.showNoteInfo/deleteCurrentNote`. 260 tests.
+
+## Recherche pendant l'indexation, greffons trop récents (2026-12-26)
+
+- Retour utilisateur (Nextcloud) : fichiers visibles mais recherche vide. Cause probable, reproduite avec un faux
+  Nextcloud lent (300 notes, 120 ms) : les notes étaient téléchargées une par une, la recherche n'était
+  rafraîchie qu'à la fin sans rien indiquer, et un seul sous-dossier illisible annulait tout sans message.
+- `index.js` : tous les noms entrent dans l'index dès le listing (entrées `pending`, recherche par nom
+  immédiate), 6 lectures en parallèle, un seul passage à la fois par dépôt, évènement `index:progress`, texte
+  « Indexation (n / total)… » ; sous-dossier illisible ignoré, ses entrées connues gardées. « Sans ID » exclut
+  les entrées `pending`.
+- Reste : l'index est en mémoire, donc tout est retéléchargé à chaque rechargement de la page ; renommer,
+  déplacer ou supprimer relance une lecture complète. Non confirmé sur le serveur de l'utilisateur.
+- Greffons : `api: N` (`Plugins.API` = 6), voir `../zettelium-plugins/CLAUDE.md`. Vérifié dans Chromium headless
+  (dépôt OPFS) : greffon signalé, non exécuté, note intacte.

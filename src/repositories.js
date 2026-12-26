@@ -39,8 +39,9 @@ const Repositories = (() => {
     const results = Index.entriesAllRepos()
       .filter(e => Browser.matchesQuery(e, _searchMode, query))
       .sort((a, b) => a.name.localeCompare(b.name));
-    el('repo-empty-hint').hidden = results.length > 0;
-    el('repo-empty-hint').textContent = I18n.t('browser.emptyHintNoResults');
+    const hint = Browser.searchHint(null, results.length);
+    el('repo-empty-hint').hidden = !hint;
+    el('repo-empty-hint').textContent = hint || '';
     const jumpTerm = _searchMode === 'content' ? query : undefined;
     results.forEach(file => {
       const row = Browser.renderFileRow(file, jumpTerm, true);

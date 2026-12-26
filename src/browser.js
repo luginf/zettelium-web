@@ -84,7 +84,7 @@ const Browser = (() => {
   function matchesQuery(entry, mode, rawQuery) {
     const q = foldForSearch(rawQuery);
     // Notes sans ID Zettelkasten ; la saisie, si présente, filtre sur le nom de fichier.
-    if (mode === 'noid') return !entry.zkId && foldForSearch(entry.name).includes(q);
+    if (mode === 'noid') return !entry.pending && !entry.zkId && foldForSearch(entry.name).includes(q);
     // Le nom seul, jamais le titre (première ligne/titre détecté) — un résultat "Nom" doit
     // correspondre au nom de fichier, pas à un contenu sans rapport avec ce qui a été tapé.
     if (mode === 'name') return foldForSearch(entry.name).includes(q);
@@ -98,6 +98,13 @@ const Browser = (() => {
       return [...entry.tags].some(t => foldForSearch(t).includes(cleaned));
     }
     return false;
+  }
+
+  /** Sous une recherche : avancement de l'indexation, sinon « Aucun résultat » ; `null` si rien à dire. */
+  function searchHint(repositoryId, resultCount) {
+    const progress = Index.progress(repositoryId);
+    if (progress) return I18n.t('browser.indexing', progress.total ? { n: `${progress.done} / ${progress.total}` } : { n: '…' });
+    return resultCount > 0 ? null : I18n.t('browser.emptyHintNoResults');
   }
 
   // Extrait de contenu centré sur la première occurrence de `rawQuery` (recherche par
@@ -674,8 +681,9 @@ const Browser = (() => {
     const pool = (_searchScope === 'all') ? Index.entriesAllRepos() : (repo ? Index.entries(repo.id) : []);
     const results = sortFiles(pool.filter(e => matchesQuery(e, _searchMode, query)
       && (!favoritesView || isFavorite(e.repositoryId || State.activeRepositoryId, e.path))));
-    el('browser-empty-hint').hidden = results.length > 0;
-    el('browser-empty-hint').textContent = I18n.t('browser.emptyHintNoResults');
+    const hint = searchHint(_searchScope === 'all' ? null : (repo && repo.id), results.length);
+    el('browser-empty-hint').hidden = !hint;
+    el('browser-empty-hint').textContent = hint || '';
     const jumpTerm = _searchMode === 'content' ? query : undefined;
     results.forEach(file => list.appendChild(renderFileRow(file, jumpTerm, _searchScope === 'all')));
   }
@@ -1114,6 +1122,11 @@ const Browser = (() => {
     document.addEventListener('foldercounts:updated', updateFolderCounts);
 
     el('browser-back-btn').addEventListener('click', backOrUp);
+    // Recherche affichée pendant l'indexation : elle se complète au fur et à mesure.
+    document.addEventListener('index:progress', () => {
+      const searching = el('browser-search-input').value.trim() || _searchMode === 'noid' || State.settings.noteSortFavoritesFirst;
+      if (!el('browser-screen').hidden && searching) render();
+    });
     el('browser-refresh-btn').addEventListener('click', async () => { await rescan(); reindexActive(); });
     el('browser-new-note-btn').addEventListener('click', openNewNoteDialog);
     el('browser-sort-btn').addEventListener('click', toggleSort);
@@ -1223,6 +1236,6 @@ const Browser = (() => {
   // repositories.js (recherche depuis l'accueil, round 28) - réutilise le
   // même matching, rendu de ligne et déclenchement d'indexation plutôt que
   // de les dupliquer.
-  return { init, render, rescan, openActive, matchesQuery, renderFileRow, contentExcerpt, reindexAllRepos, openNewNoteDialogForPlugin };
+  return { init, render, rescan, openActive, matchesQuery, renderFileRow, contentExcerpt, searchHint, reindexAllRepos, openNewNoteDialogForPlugin };
 })();
 

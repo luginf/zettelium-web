@@ -1637,6 +1637,20 @@ test('sanitizeResult keeps a timer coming back from the sandbox', () => {
   assert.deepEqual(Plugins.sanitizeResult(r), r);
 });
 
+test('Plugins.needsNewerApp reads the api level of the plugin header', () => {
+  assert.equal(Plugins.requiredApi("var Plugin = { name: 'x' };"), 1);
+  assert.equal(Plugins.requiredApi('var Plugin = {\n    version: "2027-01-01",\n    api: 7,\n};'), 7);
+  assert.equal(Plugins.requiredApi("// api: 9\nvar Plugin = { note: 'see api: 9' };"), 1);
+  assert.equal(Plugins.needsNewerApp(`var Plugin = { api: ${Plugins.API} };`), false);
+  assert.equal(Plugins.needsNewerApp(`var Plugin = { api: ${Plugins.API + 1} };`), true);
+});
+
+test('Published plugins run on the current api level', () => {
+  const fs = require('fs'), dir = require('path').join(__dirname, '../../zettelium-plugins/plugins');
+  if (!fs.existsSync(dir)) return;
+  for (const f of fs.readdirSync(dir)) assert.equal(Plugins.needsNewerApp(fs.readFileSync(`${dir}/${f}`, 'utf8')), false, f);
+});
+
 test('PluginCatalog.updateAvailable compares content, then dates', () => {
   const src = (v, body = 'x') => `var Plugin = {\n${v ? `    version: "${v}",\n` : ''}    action: function () { return '${body}'; }\n};\n`;
   assert.equal(PluginCatalog.version(src('2026-12-03')), '2026-12-03');
@@ -1974,4 +1988,54 @@ test('custom: invalid table disables the mode, encode/decode round-trips', () =>
   assert.equal(CustomSyntax.active(), null);
   const cfg = { ...CustomSyntax.DEFAULTS, bold: '!!', headingPrefix: true };
   assert.deepEqual(CustomSyntax.decode(CustomSyntax.encode(cfg)), cfg);
+});
+
+test('Index : noms cherchables avant les contenus, un dossier illisible ne bloque rien', async () => {
+  const saved = { State: globalThis.State, list: globalThis.noteExtensionsList, document: globalThis.document, error: console.error };
+  globalThis.State = { settings: { idPattern: '\\d{14}', noteExtensionsFilterDisabled: false } };
+  globalThis.noteExtensionsList = () => ['.txt'];
+  globalThis.document = new EventTarget();
+  console.error = () => {};
+  try {
+    await withFakeNextcloud(async (nc, root) => {
+      nc.dirs.add('ok').add('ko');
+      for (let i = 0; i < 20; i++) nc.files.set(`ok/n${i}.txt`, { body: `corps ${i} #t${i}`, mtime: 1700000000000 });
+      let release, reads = 0, peak = 0;
+      const gate = new Promise(r => { release = r; });
+      const real = globalThis.fetch;
+      globalThis.fetch = async (url, init = {}) => {
+        if (init.method === 'PROPFIND' && url.endsWith('/ko')) return new Response('', { status: 500 });
+        if (init.method !== 'GET') return real(url, init);
+        peak = Math.max(peak, ++reads);
+        await gate;
+        try { return await real(url, init); } finally { reads--; }
+      };
+      const repo = { id: 'r', name: 'r', dirHandle: root };
+      const pass = Index.indexRepository(repo);
+      const second = Index.indexRepository(repo);
+      while (peak === 0) await new Promise(r => setTimeout(r, 5));
+      assert.equal(Index.entries('r').length, 20);
+      assert.ok(Index.entries('r').every(e => e.pending && e.content === ''));
+      assert.equal(Index.findByPath('r', 'ok/n3.txt'), undefined);
+      assert.deepEqual(Index.progress('r'), { done: 0, total: 20 });
+      release();
+      await Promise.all([pass, second]);
+      assert.equal(peak, 6);
+      assert.equal(Index.progress(null), null);
+      assert.equal(Index.findByPath('r', 'ok/n3.txt').content, 'corps 3 #t3');
+      assert.equal(nc.log.filter(l => l.startsWith('GET ') && l.endsWith('.txt')).length, 20);
+
+      // Passe suivante : rien à relire, et un dossier devenu illisible garde ses notes.
+      nc.log.length = 0;
+      const now = globalThis.fetch;
+      globalThis.fetch = async (url, init = {}) => init.method === 'PROPFIND' && url.endsWith('/ok') ? new Response('', { status: 500 }) : now(url, init);
+      await Index.indexRepository(repo);
+      assert.equal(Index.entries('r').length, 20);
+    });
+  } finally {
+    globalThis.State = saved.State;
+    globalThis.noteExtensionsList = saved.list;
+    globalThis.document = saved.document;
+    console.error = saved.error;
+  }
 });

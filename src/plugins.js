@@ -29,6 +29,20 @@
 // (voir `normalizeResult`, `drawDisplay`).
 const Plugins = (() => {
   const CURSOR_MARKER = '{{cursor}}';
+  // Niveau du contrat des greffons (liste des niveaux : zettelium-plugins/CLAUDE.md), à augmenter
+  // sur les trois ports à chaque ajout. Un greffon déclare celui qu'il exige par `api: N`.
+  const API = 6;
+
+  /** Niveau exigé, lu comme texte (sans exécuter le script) ; 1 si rien n'est déclaré. */
+  function requiredApi(source) {
+    const m = /(?:^|[{,])\s*api\s*:\s*(\d{1,6})\b/m.exec(source);
+    return m ? Number(m[1]) : 1;
+  }
+
+  /** Le greffon exige une version de Zettelium plus récente que celle-ci. */
+  function needsNewerApp(source) {
+    return requiredApi(source) > API;
+  }
 
   /** Normalise le retour de `Plugin.action` en `{kind: 'text', text}`, `{kind: 'message', text}`
    *  ou `{kind: 'display', bars, title, caption, modules}` ; `null` si inexploitable. Écrite
@@ -270,6 +284,7 @@ const Plugins = (() => {
    * doit pas bloquer l'éditeur).
    */
   async function runAction(source, text, cursor, selection = '', choice = '', lang = 'en', noteName = '', options = {}) {
+    if (needsNewerApp(source)) return { kind: 'needsNewerApp' };
     const reply = await sandbox(WORKER_BODY, { source, text, cursor, selection, choice, lang, noteName, options });
     return reply ? sanitizeResult(reply.result) : null;
   }
@@ -356,5 +371,5 @@ const Plugins = (() => {
     });
   }
 
-  return { freeNoteName, list, runAction, readMetadata, drawDisplay, htmlDocument, normalizeResult, sanitizeResult, normalizeChoices, normalizeOptions, resolveOptions, stripCursorMarker };
+  return { API, requiredApi, needsNewerApp, freeNoteName, list, runAction, readMetadata, drawDisplay, htmlDocument, normalizeResult, sanitizeResult, normalizeChoices, normalizeOptions, resolveOptions, stripCursorMarker };
 })();

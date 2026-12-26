@@ -58,13 +58,51 @@ const Index = (() => {
    */
   async function indexRepository(repo, { forceFull = false } = {}) {
     const state = ensure(repo.id);
+    // Une passe à la fois par dépôt (accueil + ouverture du dépôt : ne pas tout télécharger deux fois).
+    while (state.running) {
+      const joined = state.running;
+      await joined.catch(() => {});
+      if (!forceFull) return;
+    }
+    state.running = runIndex(state, repo, forceFull);
+    try {
+      await state.running;
+    } finally {
+      state.running = null;
+      state.progress = null;
+      notifyProgress(true);
+    }
+  }
+
+  // Lectures simultanées : une note Nextcloud = une requête, une par une prendrait des minutes.
+  const PARALLEL_READS = 6;
+  let _lastNotified = 0;
+
+  // `index:progress` : au plus une fois par seconde, les écrans de recherche se complètent.
+  function notifyProgress(force) {
+    if (!force && Date.now() - _lastNotified < 1000) return;
+    _lastNotified = Date.now();
+    document.dispatchEvent(new CustomEvent('index:progress'));
+  }
+
+  /** Indexation en cours, `{done, total}` cumulés (`total` 0 = liste des fichiers en cours) ; `null` si aucune. */
+  function progress(repositoryId) {
+    const states = repositoryId ? [byRepo.get(repositoryId)] : [...byRepo.values()];
+    const running = states.filter(s => s && s.progress);
+    if (running.length === 0) return null;
+    return running.reduce((sum, s) => ({ done: sum.done + s.progress.done, total: sum.total + s.progress.total }), { done: 0, total: 0 });
+  }
+
+  async function runIndex(state, repo, forceFull) {
+    state.progress = { done: 0, total: 0 };
     const idPatternChanged = state.lastIdPattern !== State.settings.idPattern;
     const effectiveForceFull = forceFull || idPatternChanged;
 
     let files;
+    const failed = [];
     try {
       files = await FSA.listNoteFilesRecursive(
-        repo.dirHandle, noteExtensionsList(), State.settings.noteExtensionsFilterDisabled);
+        repo.dirHandle, noteExtensionsList(), State.settings.noteExtensionsFilterDisabled, '', failed);
     } catch (e) {
       console.error(`Impossible de lister les fichiers du dépôt "${repo.name}"`, e);
       return;
@@ -74,9 +112,20 @@ const Index = (() => {
     const now = Date.now();
     const currentPaths = new Set(files.map(f => f.path));
 
-    for (const file of files) {
+    const todo = files.filter(file => {
       const existing = state.entries.get(file.path);
-      if (!effectiveForceFull && existing && existing.lastModified === file.lastModified) continue;
+      return effectiveForceFull || !existing || existing.pending || existing.lastModified !== file.lastModified;
+    });
+    // Le nom est cherchable tout de suite ; `pending` = contenu, ID et tags pas encore lus.
+    for (const file of todo) {
+      if (!state.entries.has(file.path)) {
+        state.entries.set(file.path, { ...buildEntry(repo.id, file, '', now, idRegex), zkId: null, pending: true });
+      }
+    }
+    state.progress = { done: 0, total: todo.length };
+    notifyProgress(true);
+
+    async function readOne(file) {
       let content;
       try {
         content = await FSA.readFileText(file.fileHandle);
@@ -84,13 +133,26 @@ const Index = (() => {
         // Une note illisible ne doit jamais faire échouer l'indexation des
         // autres — on l'ignore et on continue (même principe qu'Android).
         console.error(`Échec d'indexation de "${file.path}"`, e);
-        continue;
+        return;
       }
+      // Note enregistrée pendant la passe (`indexNote`) : ne pas la remplacer par une lecture plus ancienne.
+      const current = state.entries.get(file.path);
+      if (current && !current.pending && current.lastIndexed > now) return;
       state.entries.set(file.path, buildEntry(repo.id, file, content, now, idRegex));
     }
+    let next = 0;
+    await Promise.all(Array.from({ length: PARALLEL_READS }, async () => {
+      while (next < todo.length) {
+        await readOne(todo[next++]);
+        state.progress.done++;
+        notifyProgress(false);
+      }
+    }));
 
     for (const path of [...state.entries.keys()]) {
-      if (!currentPaths.has(path)) state.entries.delete(path);
+      if (currentPaths.has(path) || failed.some(dir => path.startsWith(dir))) continue;
+      // Créée pendant la passe : absente de la liste, mais bien là.
+      if (state.entries.get(path).lastIndexed <= now) state.entries.delete(path);
     }
 
     state.lastIdPattern = State.settings.idPattern;
@@ -126,8 +188,8 @@ const Index = (() => {
   }
 
   function findByPath(repositoryId, path) {
-    const state = byRepo.get(repositoryId);
-    return state ? state.entries.get(path) : undefined;
+    const entry = byRepo.has(repositoryId) ? byRepo.get(repositoryId).entries.get(path) : undefined;
+    return entry && !entry.pending ? entry : undefined;
   }
 
   function findByZkId(repositoryId, zkId) {
@@ -202,5 +264,5 @@ const Index = (() => {
     return repairedCount;
   }
 
-  return { indexRepository, indexNote, entries, entriesAllRepos, findByPath, findByZkId, backlinksFor, repairBacklinksFor, repairAllLinks };
+  return { indexRepository, progress, indexNote, entries, entriesAllRepos, findByPath, findByZkId, backlinksFor, repairBacklinksFor, repairAllLinks };
 })();

@@ -102,6 +102,10 @@ const EditorPlugins = (() => {
   // (`display`) ou une page `html` - seul le texte modifie la note.
   async function runPlugin(plugin) {
     el('plugins-dlg').close();
+    if (Plugins.needsNewerApp(plugin.source)) {
+      alert(I18n.t('editor.pluginNeedsNewerApp', { name: plugin.displayName }));
+      return;
+    }
     const input = ta();
     const cursor = input.selectionStart;
     let selection = input.value.slice(input.selectionStart, input.selectionEnd);
@@ -192,6 +196,12 @@ const EditorPlugins = (() => {
       label.className = 'plugins-item-name';
       label.textContent = plugin.displayName;
       item.appendChild(label);
+      if (Plugins.needsNewerApp(plugin.source)) {
+        const warning = document.createElement('span');
+        warning.className = 'plugins-item-file';
+        warning.textContent = I18n.t('editor.pluginNeedsNewerAppShort');
+        item.appendChild(warning);
+      }
       if (manage) {
         const file = document.createElement('span');
         file.className = 'plugins-item-file';
@@ -273,6 +283,11 @@ const EditorPlugins = (() => {
     return [...local, ...remote.filter(p => !names.has(p.name))];
   }
 
+  async function alertNeedsNewerApp(source, fileName) {
+    const { name } = await Plugins.readMetadata(source, I18n.effectiveLanguage());
+    alert(I18n.t('editor.pluginNeedsNewerApp', { name: name || fileName }));
+  }
+
   // Contenu initial d'une nouvelle note : greffons de la liste "à la création" (zettelium.json),
   // dans l'ordre de cette liste, actifs seulement, appliqués à la suite sur un texte vide ; seuls
   // les résultats texte comptent. Indépendant de l'éditeur (la note n'est pas encore ouverte).
@@ -289,6 +304,7 @@ const EditorPlugins = (() => {
       const source = await FSA.readFileText(plugin.fileHandle);
       const result = await Plugins.runAction(source, text, text.length, '', '', I18n.effectiveLanguage(), noteName,
         settings.options[name] || {});
+      if (result && result.kind === 'needsNewerApp') await alertNeedsNewerApp(source, name);
       if (!result || result.kind !== 'text') continue;
       const stripped = Plugins.stripCursorMarker(result.text, result.text.length);
       text = stripped.text;
@@ -315,7 +331,8 @@ const EditorPlugins = (() => {
       const source = await FSA.readFileText(plugin.fileHandle);
       const result = await Plugins.runAction(source, '', 0, '', '', I18n.effectiveLanguage(), '', settings.options[name] || {});
       if (!result) continue;
-      if (result.kind === 'message') alert(result.text);
+      if (result.kind === 'needsNewerApp') await alertNeedsNewerApp(source, name);
+      else if (result.kind === 'message') alert(result.text);
       else if (result.kind === 'timer') PluginTimer.start(result);
       else if (result.kind === 'display') { showPluginDisplay(result); await closed('plugin-display-dlg'); }
       else if (result.kind === 'html') { showPluginHtml(result); await closed('plugin-html-dlg'); }
@@ -540,7 +557,11 @@ const EditorPlugins = (() => {
         button.disabled = true;
       };
       const local = installed.get(plugin.fileName);
-      if (!local) {
+      if (Plugins.needsNewerApp(plugin.source) && !(local && local.source.replace(/\r\n/g, '\n') === plugin.source.replace(/\r\n/g, '\n'))) {
+        // Ni installation ni mise à jour : la copie locale, qui marche, est gardée.
+        button.textContent = I18n.t('editor.pluginNeedsNewerAppShort');
+        button.disabled = true;
+      } else if (!local) {
         button.textContent = I18n.t('editor.pluginsOnlineInstall');
         button.addEventListener('click', async () => {
           say(null);

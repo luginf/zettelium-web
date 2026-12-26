@@ -30,6 +30,7 @@ const FILES = [
   'editor-formatting.js',
   'math-eval.js',
   'tags.js',
+  'index.js',
   'ini.js',
   'highlight.js',
   'plugins.js',

@@ -103,13 +103,21 @@ const FSA = (() => {
   // repo-relative path (POSIX-style, e.g. "sub/note.txt"), `name` is the
   // bare filename — distinct because two files in different subfolders can
   // share the same `name`.
-  async function listNoteFilesRecursive(dirHandle, extensions, filterDisabled, prefix = '') {
+  // `failed` (facultatif) reçoit les chemins des sous-dossiers illisibles : ils sont sautés au lieu
+  // d'annuler tout le parcours. Sans lui, l'erreur remonte.
+  async function listNoteFilesRecursive(dirHandle, extensions, filterDisabled, prefix = '', failed = null) {
     const files = [];
     for await (const [name, handle] of dirHandle.entries()) {
       if (handle.kind === 'directory') {
         if (name === BACKUPS_DIR_NAME) continue;
-        const nested = await listNoteFilesRecursive(handle, extensions, filterDisabled, `${prefix}${name}/`);
-        files.push(...nested);
+        const path = `${prefix}${name}/`;
+        try {
+          files.push(...await listNoteFilesRecursive(handle, extensions, filterDisabled, path, failed));
+        } catch (e) {
+          if (!failed) throw e;
+          console.error(`Dossier illisible : "${path}"`, e);
+          failed.push(path);
+        }
         continue;
       }
       if (handle.kind !== 'file') continue;
