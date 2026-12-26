@@ -121,7 +121,7 @@ const EditorPlugins = (() => {
     }
     const saved = (await PluginSettings.read(host.repo())).options[plugin.name] || {};
     const result = await Plugins.runAction(plugin.source, input.value, cursor, selection, choice, I18n.effectiveLanguage(),
-      host.file().name.replace(/\.[^.]*$/, ''), saved);
+      host.file().name.replace(/\.[^.]*$/, ''), saved, State.settings.markupPreference);
     if (result === null) {
       alert(I18n.t('editor.pluginFailed'));
       return;
@@ -303,7 +303,7 @@ const EditorPlugins = (() => {
       if (!plugin || State.settings.disabledPlugins.includes(name)) continue;
       const source = await FSA.readFileText(plugin.fileHandle);
       const result = await Plugins.runAction(source, text, text.length, '', '', I18n.effectiveLanguage(), noteName,
-        settings.options[name] || {});
+        settings.options[name] || {}, State.settings.markupPreference);
       if (result && result.kind === 'needsNewerApp') await alertNeedsNewerApp(source, name);
       if (!result || result.kind !== 'text') continue;
       const stripped = Plugins.stripCursorMarker(result.text, result.text.length);
@@ -329,7 +329,7 @@ const EditorPlugins = (() => {
       const plugin = files.find(p => p.name === name);
       if (!plugin || State.settings.disabledPlugins.includes(name)) continue;
       const source = await FSA.readFileText(plugin.fileHandle);
-      const result = await Plugins.runAction(source, '', 0, '', '', I18n.effectiveLanguage(), '', settings.options[name] || {});
+      const result = await Plugins.runAction(source, '', 0, '', '', I18n.effectiveLanguage(), '', settings.options[name] || {}, State.settings.markupPreference);
       if (!result) continue;
       if (result.kind === 'needsNewerApp') await alertNeedsNewerApp(source, name);
       else if (result.kind === 'message') alert(result.text);
@@ -467,7 +467,7 @@ const EditorPlugins = (() => {
     }
     el('plugin-options-save').onclick = async () => {
       const previous = _settings.options[plugin.name];
-      _settings.options[plugin.name] = Object.fromEntries(readers.map(r => r()));
+      _settings.options[plugin.name] = { ...previous, ...Object.fromEntries(readers.map(r => r())) }; // garde les options non déclarées par cette version
       if (await saveSettings()) dlg.close();
       else _settings.options[plugin.name] = previous;
     };

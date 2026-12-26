@@ -3119,5 +3119,5 @@ Compteur discret à droite de chaque dépôt (liste des dépôts) et de chaque s
   les entrées `pending`.
 - Reste : l'index est en mémoire, donc tout est retéléchargé à chaque rechargement de la page ; renommer,
   déplacer ou supprimer relance une lecture complète. Non confirmé sur le serveur de l'utilisateur.
-- Greffons : `api: N` (`Plugins.API` = 6), voir `../zettelium-plugins/CLAUDE.md`. Vérifié dans Chromium headless
+- Greffons : `api: N` (`Plugins.API` = 7), voir `../zettelium-plugins/CLAUDE.md`. Vérifié dans Chromium headless
   (dépôt OPFS) : greffon signalé, non exécuté, note intacte.

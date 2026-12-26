@@ -31,7 +31,7 @@ const Plugins = (() => {
   const CURSOR_MARKER = '{{cursor}}';
   // Niveau du contrat des greffons (liste des niveaux : zettelium-plugins/CLAUDE.md), à augmenter
   // sur les trois ports à chaque ajout. Un greffon déclare celui qu'il exige par `api: N`.
-  const API = 6;
+  const API = 7;
 
   /** Niveau exigé, lu comme texte (sans exécuter le script) ; 1 si rien n'est déclaré. */
   function requiredApi(source) {
@@ -208,7 +208,7 @@ const Plugins = (() => {
         (0, eval)(d.source);
         if (typeof Plugin !== 'undefined' && typeof Plugin.action === 'function') {
           var options = resolveOptions(normalizeOptions(Plugin.options, d.lang), d.options);
-          result = normalizeResult(Plugin.action(d.text, d.cursor, d.selection, d.choice, d.lang, d.noteName, options));
+          result = normalizeResult(Plugin.action(d.text, d.cursor, d.selection, d.choice, d.lang, d.noteName, options, d.markup));
         }
       } catch (err) {
         result = null;
@@ -279,13 +279,13 @@ const Plugins = (() => {
    * du curseur au moment de l'appel) dans un Worker jetable (voir `sandbox`) - un par appel, jamais réutilisé
    * entre deux exécutions (même principe que `PluginHost` côté Android : pas de mémoire
    * persistante d'un appel à l'autre). `selection` = texte sélectionné, `choice` = id choisi
-   * parmi `Plugin.choices`. Résout `null` en cas d'échec (exception JS,
+   * parmi `Plugin.choices`, `markup` = balisage de l'éditeur (`txt2tags`, `markdown`, `custom`). Résout `null` en cas d'échec (exception JS,
    * `Plugin`/`Plugin.action` absent, ou délai dépassé — un greffon qui boucle indéfiniment ne
    * doit pas bloquer l'éditeur).
    */
-  async function runAction(source, text, cursor, selection = '', choice = '', lang = 'en', noteName = '', options = {}) {
+  async function runAction(source, text, cursor, selection = '', choice = '', lang = 'en', noteName = '', options = {}, markup = 'txt2tags') {
     if (needsNewerApp(source)) return { kind: 'needsNewerApp' };
-    const reply = await sandbox(WORKER_BODY, { source, text, cursor, selection, choice, lang, noteName, options });
+    const reply = await sandbox(WORKER_BODY, { source, text, cursor, selection, choice, lang, noteName, options, markup });
     return reply ? sanitizeResult(reply.result) : null;
   }
 
